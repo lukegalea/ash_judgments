@@ -100,7 +100,7 @@ defmodule AshJudgments.Calibration.Fragment do
       default: %{},
       public?: true,
       description:
-        "At target risk α, with the cost matrix: %{\"alpha\" => %{\"threshold\" => …, \"threshold_low\" => …, \"coverage\" => …, \"cost\" => %{…}}} — decimal strings; threshold_low only when the run earned a lower threshold; coverage is the share of the run's items its table decides without review (Calibration.conformal_thresholds/2)."
+        "At target risk α, with the cost matrix: %{\"alpha\" => %{\"threshold\" => …, \"threshold_low\" => …, \"coverage\" => …, \"cost\" => %{…}}} — decimal strings; threshold_low only when the run earned a lower threshold; coverage is the share of the run's items its table decides without review; admitted_yes, admitted_yes_false and n_yes are what the table admits as yes, read by the bound on the admitted yeses (Calibration.conformal_thresholds/2)."
 
     ## Provenance and result.
 

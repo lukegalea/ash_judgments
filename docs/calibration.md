@@ -60,6 +60,24 @@ tolerable-errors reading, the λ̂ quantile rule
 (smallest k with `P(Binomial(m, α₀) ≥ k) ≤ 0.05` — 8 at m = 200,
 α₀ = 0.02). The golden tests assert the design's worked numbers.
 
+**The bound on the admitted yeses.** λ̂ meets α over all n items, so
+the budget is one count of errors whatever the class balance: at n 723
+and α 0.016 it is 10 false yeses. A question with few yeses can spend
+that budget on its negatives, and then most of what its table admits as
+yes is false (6 yeses admitted beside 10 false ones, say). So the
+proposal also reads the admitted yeses alone:
+`RiskControl.admitted_yes/2` counts what a table at λ̂ admits
+(`admitted_yes`, `admitted_yes_false` — a gold that is not `true` is
+never read as a yes — and the run's `n_yes`), and
+`RiskControl.admitted_yes_risk_bound/3` is the one-sided
+Clopper–Pearson upper confidence bound on the false share of the
+admitted yeses, by bisection over the exact binomial tail (the audit
+alarm's arithmetic): 0.0982 for 0 of 29, 0.0349 for 10 of 483, 0.6246
+for 10 of 23 at level 0.05. `RiskControl.min_admitted_yes/2` is the
+fewest admitted yeses at which zero false admits meets a bound (29 at
+0.1 and level 0.05). No model is called; both are arithmetic over the
+recorded run.
+
 The lower threshold is the same rule with the loss reversed, over the
 same n and α: an error is a score at or below λ whose gold is yes, and
 `λ̂_low = sup {λ : (Σ Lᵢ(λ) + 1)/(n+1) ≤ α}` over the observed scores
@@ -76,7 +94,15 @@ family's α. **Thresholds are earned, never hand-set.** A refusal
 returns structured findings (`:n_below_min` naming family, required n
 and the digest; `:n_per_class_below_min`;
 `:metrics_miss_pass_bar`; `:thresholds_overlap` when a lower threshold
-is at or above the upper one) and writes nothing. Proposals are recorded on
+is at or above the upper one; `:n_per_class_below_min` with
+`class: "yes"` when the run's yeses are below the family's `min_n_yes`;
+`:admitted_yes_risk` when the upper confidence bound on the false share
+of the admitted yeses is above the family's `max_admitted_yes_risk`,
+or, with `reason: :counts_missing`, when a run that earned λ̂ carries no
+readable counts) and writes nothing. A calibration list with a gold
+that is not a boolean earns no thresholds at all
+(`conformal_thresholds/2` returns `%{}`), so it is refused as
+`:threshold_missing`: an unknown is never a yes or a no. Proposals are recorded on
 the run and feed S1-62's review queue; certification and activation
 are people's acts.
 
@@ -85,8 +111,10 @@ publish next to ash_decisions' overlap/completeness verifiers: a
 PERSON's certification (status `:certified`), a run with n ≥ min_n and
 per-class ≥ the floor, the SAME model digest/runtime version as the
 definition, the same region, an eval_set_hash recorded, a run age
-≤ the family's `max_age_days`, and thresholds that do not overlap. Refusals name the family, the required
-n and the pinned digest (AC-3's shape).
+≤ the family's `max_age_days`, thresholds that do not overlap, and the
+same floor on yeses and bound on the admitted yeses as the proposal.
+Refusals name the family, the required n and the pinned digest (AC-3's
+shape).
 
 ## Family config
 
@@ -99,6 +127,15 @@ coverage ≥ 80%), `max_age_days` (90), and the **family TTL override**
 per-question ttl for cache freshness — an operations family tunes
 freshness in host config without touching the locked question
 declarations. The judge's cache lookups read the override first.
+`max_admitted_yes_risk` (0.1) is the most the false admits may be as
+a share of the admitted yeses, at its upper confidence bound;
+`admitted_yes_level` (0.05) is that bound's level; `min_n_yes` (derived:
+the fewest admitted yeses that could meet the bound with no false
+admit, 29 at the defaults) is the floor on the run's yeses, a cheaper
+first refusal that at the defaults never refuses a run the bound would
+accept. Setting only the bound or the level re-derives the floor; 1.0
+turns the bound off and 0 the floor. A host sets them per family like
+every other key.
 `low_band` (nil) says what a table's lower range does when the run
 earned a lower threshold: `:admit_no` admits the confident no with
 `fact_value` `false` and a yes with `true` (a yes/no family's option),

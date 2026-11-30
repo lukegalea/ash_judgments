@@ -12,6 +12,19 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ## [Unreleased]
 
+- A band table is not proposed when most of what it admits as yes is false. λ̂ spends one
+  error budget over all n items, so a question with few yeses could meet α with its
+  admitted yeses mostly false. `Calibration.conformal_thresholds/2` now records what the
+  table admits (`admitted_yes`, `admitted_yes_false`, `n_yes`), and
+  `propose_band_table/3` and `verify/3` refuse a run whose upper confidence bound on the
+  false share of its admitted yeses (`RiskControl.admitted_yes_risk_bound/3`, one-sided
+  Clopper–Pearson) is above the family's `max_admitted_yes_risk` (`:admitted_yes_risk`),
+  or whose yeses are below its `min_n_yes` (`:n_per_class_below_min`, `class: "yes"`).
+  New `FamilyConfig` keys, with defaults: `max_admitted_yes_risk` 0.1,
+  `admitted_yes_level` 0.05, `min_n_yes` derived from them (29). A run that earned λ̂
+  but was recorded without the counts is refused (`reason: :counts_missing`): record it
+  again. A conformal list with a gold that is not a boolean now earns no thresholds
+  instead of raising.
 - `AshJudgments.Banding.AutomatedShare` counts the live work it leaves unsettled. It takes a
   required `:judgment_resource` and reads the ledger's `:live` observations beside the live
   bandings: one no live banding names (refused by the table, never banded, or a failed call)
