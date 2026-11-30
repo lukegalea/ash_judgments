@@ -130,29 +130,39 @@ defmodule AshJudgments.Calibration.FamilyConfig do
   end
 
   defp validate_admitted_yes!(config, family) do
-    risk = config.max_admitted_yes_risk
-    level = config.admitted_yes_level
-    min_n_yes = Map.get(config, :min_n_yes)
+    check!(
+      family,
+      :max_admitted_yes_risk,
+      config.max_admitted_yes_risk,
+      &(is_number(&1) and &1 > 0 and &1 <= 1),
+      "a number in (0, 1]"
+    )
 
-    unless is_number(risk) and risk > 0 and risk <= 1 do
-      raise ArgumentError,
-            "the :max_admitted_yes_risk of family #{inspect(family)} must be a number " <>
-              "in (0, 1] (got: #{inspect(risk)})"
-    end
+    check!(
+      family,
+      :admitted_yes_level,
+      config.admitted_yes_level,
+      &(is_number(&1) and &1 > 0 and &1 < 1),
+      "a number in (0, 1)"
+    )
 
-    unless is_number(level) and level > 0 and level < 1 do
-      raise ArgumentError,
-            "the :admitted_yes_level of family #{inspect(family)} must be a number " <>
-              "in (0, 1) (got: #{inspect(level)})"
-    end
-
-    unless is_nil(min_n_yes) or (is_integer(min_n_yes) and min_n_yes >= 0) do
-      raise ArgumentError,
-            "the :min_n_yes of family #{inspect(family)} must be a non-negative integer " <>
-              "(got: #{inspect(min_n_yes)})"
-    end
+    check!(
+      family,
+      :min_n_yes,
+      Map.get(config, :min_n_yes),
+      &(is_nil(&1) or (is_integer(&1) and &1 >= 0)),
+      "a non-negative integer"
+    )
 
     config
+  end
+
+  defp check!(family, key, value, valid?, expected) do
+    unless valid?.(value) do
+      raise ArgumentError,
+            "the #{inspect(key)} of family #{inspect(family)} must be #{expected} " <>
+              "(got: #{inspect(value)})"
+    end
   end
 
   # The floor follows the family's own bound and level unless set.
