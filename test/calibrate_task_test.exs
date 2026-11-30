@@ -125,8 +125,16 @@ defmodule AshJudgments.CalibrateTaskTest do
       assert run.ece == "0.0"
       assert run.brier == "0.0"
 
+      # The counts the bound on the admitted yeses reads ride the run; the
+      # proposed table carries its thresholds alone.
       assert run.conformal_thresholds == %{
-               "0.016" => %{"threshold" => "0.9", "coverage" => "1.0"}
+               "0.016" => %{
+                 "threshold" => "0.9",
+                 "coverage" => "1.0",
+                 "admitted_yes" => "70",
+                 "admitted_yes_false" => "0",
+                 "n_yes" => "70"
+               }
              }
 
       assert run.source == :eval_set
@@ -155,7 +163,14 @@ defmodule AshJudgments.CalibrateTaskTest do
       [run] = runs()
 
       assert run.conformal_thresholds == %{
-               "0.016" => %{"threshold" => "0.95", "threshold_low" => "0.05", "coverage" => "1.0"}
+               "0.016" => %{
+                 "threshold" => "0.95",
+                 "threshold_low" => "0.05",
+                 "coverage" => "1.0",
+                 "admitted_yes" => "35",
+                 "admitted_yes_false" => "0",
+                 "n_yes" => "35"
+               }
              }
 
       assert run.proposed_band_table["thresholds"] == %{

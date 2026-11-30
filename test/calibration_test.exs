@@ -57,13 +57,22 @@ defmodule AshJudgments.CalibrationTest do
         metrics: %{"ece" => "0.02", "brier" => "0.08", "accuracy" => "0.9"},
         ece: "0.02",
         brier: "0.08",
-        conformal_thresholds: %{"0.016" => %{"threshold" => "0.93"}},
+        conformal_thresholds: %{"0.016" => earned(%{"threshold" => "0.93"})},
         source: :eval_set,
         created_by: "harness",
         result: :proposed_table,
         pass_bar: %{"accuracy" => "0.8"}
       ],
       overrides
+    )
+  end
+
+  # A recorded entry at α with the admitted counts of a table that admits
+  # cleanly: 60 yeses, none false (the bound at level 0.05 is 0.0487).
+  defp earned(thresholds) do
+    Map.merge(
+      %{"admitted_yes" => "60", "admitted_yes_false" => "0", "n_yes" => "60"},
+      thresholds
     )
   end
 
@@ -384,7 +393,10 @@ defmodule AshJudgments.CalibrationTest do
                "0.125" => %{
                  "threshold" => "0.9",
                  "threshold_low" => "0.3",
-                 "coverage" => "0.7143"
+                 "coverage" => "0.7143",
+                 "admitted_yes" => "2",
+                 "admitted_yes_false" => "0",
+                 "n_yes" => "3"
                }
              }
 
@@ -393,7 +405,10 @@ defmodule AshJudgments.CalibrationTest do
                "0.125" => %{
                  "threshold" => "0.9",
                  "threshold_low" => "0.3",
-                 "coverage" => "0.2857"
+                 "coverage" => "0.2857",
+                 "admitted_yes" => "2",
+                 "admitted_yes_false" => "0",
+                 "n_yes" => "3"
                }
              }
 
@@ -457,7 +472,9 @@ defmodule AshJudgments.CalibrationTest do
       run =
         record_run(
           n: 62,
-          conformal_thresholds: %{"0.016" => %{"threshold" => "0.93", "threshold_low" => "0.12"}}
+          conformal_thresholds: %{
+            "0.016" => earned(%{"threshold" => "0.93", "threshold_low" => "0.12"})
+          }
         )
 
       assert {:ok, proposal} =
@@ -471,7 +488,9 @@ defmodule AshJudgments.CalibrationTest do
         run =
           record_run(
             n: 62,
-            conformal_thresholds: %{"0.016" => %{"threshold" => "0.93", "threshold_low" => low}}
+            conformal_thresholds: %{
+              "0.016" => earned(%{"threshold" => "0.93", "threshold_low" => low})
+            }
           )
 
         assert {:ok, proposal} =
@@ -514,7 +533,9 @@ defmodule AshJudgments.CalibrationTest do
       run =
         record_run(
           n: 61,
-          conformal_thresholds: %{"0.016" => %{"threshold" => "0.5", "threshold_low" => "0.6"}}
+          conformal_thresholds: %{
+            "0.016" => earned(%{"threshold" => "0.5", "threshold_low" => "0.6"})
+          }
         )
 
       assert {:error, [finding]} =
@@ -530,7 +551,9 @@ defmodule AshJudgments.CalibrationTest do
         run =
           record_run(
             n: 62,
-            conformal_thresholds: %{"0.016" => %{"threshold" => "0.93", "threshold_low" => low}}
+            conformal_thresholds: %{
+              "0.016" => earned(%{"threshold" => "0.93", "threshold_low" => low})
+            }
           )
 
         assert {:error, [finding]} =
@@ -551,6 +574,296 @@ defmodule AshJudgments.CalibrationTest do
 
       assert finding.finding == :metrics_miss_pass_bar
       assert finding.missed == %{"accuracy" => "0.95"}
+    end
+  end
+
+  describe "the bound on the admitted yeses (S1-104)" do
+    # n 723 at the default α 0.016: λ̂ may admit at most 10 errors over all
+    # n ((10 + 1)/724 ≤ 0.016). Each shape puts exactly 10 negatives just
+    # above the rest, so λ̂ admits them all beside the yeses.
+
+    # A rare question: 6 yeses in 723. λ̂ admits 6 yeses and 10 false ones.
+    defp rare_scored do
+      List.duplicate({0.9, true}, 6) ++
+        List.duplicate({0.5, false}, 10) ++ List.duplicate({0.05, false}, 707)
+    end
+
+    # 15 yeses, 13 of them admitted beside 10 false ones: above any
+    # sensible floor on yeses, and still 43% false.
+    defp mixed_scored do
+      List.duplicate({0.9, true}, 13) ++
+        List.duplicate({0.01, true}, 2) ++
+        List.duplicate({0.7, false}, 10) ++ List.duplicate({0.05, false}, 698)
+    end
+
+    # A common question: 473 yeses in 723, admitted beside 10 false ones.
+    defp common_scored do
+      List.duplicate({0.9, true}, 473) ++
+        List.duplicate({0.6, false}, 10) ++ List.duplicate({0.05, false}, 240)
+    end
+
+    defp run_from(scored) do
+      record_run(
+        n: length(scored),
+        n_per_class: Enum.frequencies_by(scored, fn {_score, gold} -> to_string(gold) end),
+        conformal_thresholds: Calibration.conformal_thresholds("clinic_triage", scored)
+      )
+    end
+
+    defp propose(run), do: Calibration.propose_band_table(run, %{question_hash: @question_hash})
+
+    test "the upper confidence bound: golden numbers" do
+      assert_in_delta RiskControl.admitted_yes_risk_bound(0, 29), 0.0982, 0.0001
+      assert_in_delta RiskControl.admitted_yes_risk_bound(0, 28), 0.1014, 0.0001
+      assert_in_delta RiskControl.admitted_yes_risk_bound(10, 483), 0.0349, 0.0001
+      assert_in_delta RiskControl.admitted_yes_risk_bound(10, 23), 0.6246, 0.0001
+
+      # Zero false admits: the bound is 1 − level^(1/m), exactly.
+      assert_in_delta RiskControl.admitted_yes_risk_bound(0, 60),
+                      1 - :math.pow(0.05, 1 / 60),
+                      1.0e-9
+
+      # A higher confidence level gives a wider bound.
+      assert RiskControl.admitted_yes_risk_bound(10, 483, 0.01) >
+               RiskControl.admitted_yes_risk_bound(10, 483)
+
+      assert RiskControl.admitted_yes_risk_bound(3, 3) == 1.0
+      # A large m neither overflows nor underflows.
+      assert_in_delta RiskControl.admitted_yes_risk_bound(2_500, 5_000), 0.5117, 0.0001
+    end
+
+    test "no count, no bound" do
+      for {false_admits, admitted} <- [{0, 0}, {-1, 10}, {11, 10}, {nil, 10}, {1, nil}, {1.0, 10}] do
+        assert RiskControl.admitted_yes_risk_bound(false_admits, admitted) == nil
+      end
+    end
+
+    test "the floor is the fewest admitted yeses that could meet the bound" do
+      assert RiskControl.min_admitted_yes(0.1) == 29
+      assert RiskControl.min_admitted_yes(0.1) == RiskControl.min_admitted_yes(0.1, 0.05)
+      assert RiskControl.min_admitted_yes(0.2) == 14
+      assert RiskControl.min_admitted_yes(1.0) == 0
+
+      for bound <- [0.05, 0.1, 0.2, 0.3] do
+        floor = RiskControl.min_admitted_yes(bound)
+        assert RiskControl.admitted_yes_risk_bound(0, floor) <= bound
+        assert RiskControl.admitted_yes_risk_bound(0, floor - 1) > bound
+      end
+    end
+
+    test "the run records what its table admits as yes" do
+      assert %{"0.016" => earned} =
+               Calibration.conformal_thresholds("clinic_triage", rare_scored())
+
+      assert earned["threshold"] == "0.5"
+      assert earned["admitted_yes"] == "16"
+      assert earned["admitted_yes_false"] == "10"
+      assert earned["n_yes"] == "6"
+
+      assert RiskControl.admitted_yes(rare_scored(), 0.5) ==
+               %{admitted_yes: 16, admitted_yes_false: 10, n_yes: 6}
+
+      assert RiskControl.admitted_yes(rare_scored(), nil) == nil
+    end
+
+    test "a rare question (6 yeses in 723) is refused" do
+      assert {:error, [finding]} = rare_scored() |> run_from() |> propose()
+
+      assert finding.finding == :n_per_class_below_min
+      assert finding.class == "yes"
+      assert finding.required_n_per_class == 29
+      assert finding.actual == %{"yes" => 6}
+    end
+
+    test "a rare question is refused by the bound too, with no floor" do
+      Application.put_env(:ash_judgments, :families, %{clinic_triage: %{min_n_yes: 0}})
+
+      assert {:error, [finding]} = rare_scored() |> run_from() |> propose()
+
+      assert finding.finding == :admitted_yes_risk
+      assert finding.reason == :above_bound
+      assert finding.admitted_yes == 16
+      assert finding.admitted_yes_false == 10
+      assert finding.upper_bound > 0.5
+      assert finding.max_admitted_yes_risk == 0.1
+    end
+
+    test "13 true against 10 false is refused by the bound though it clears the floor" do
+      Application.put_env(:ash_judgments, :families, %{clinic_triage: %{min_n_yes: 10}})
+
+      assert {:error, [finding]} = mixed_scored() |> run_from() |> propose()
+
+      assert finding.finding == :admitted_yes_risk
+      assert finding.reason == :above_bound
+      assert finding.admitted_yes == 23
+      assert finding.admitted_yes_false == 10
+      assert_in_delta finding.upper_bound, 0.6246, 0.0001
+
+      # At the default floor (29) the floor names it first.
+      Application.delete_env(:ash_judgments, :families)
+
+      assert {:error, [%{finding: :n_per_class_below_min}]} =
+               mixed_scored() |> run_from() |> propose()
+    end
+
+    test "a common question that admits cleanly still proposes" do
+      run = run_from(common_scored())
+
+      assert run.conformal_thresholds["0.016"]["admitted_yes"] == "483"
+      assert run.conformal_thresholds["0.016"]["admitted_yes_false"] == "10"
+
+      assert {:ok, proposal} = propose(run)
+      # The counts stay on the run; the table carries its thresholds.
+      assert proposal.thresholds == %{"threshold" => "0.6", "coverage" => "0.668"}
+    end
+
+    test "nearly all yes, with two negatives, still proposes" do
+      scored = List.duplicate({0.9, true}, 721) ++ List.duplicate({0.1, false}, 2)
+
+      assert {:ok, _proposal} = scored |> run_from() |> propose()
+    end
+
+    test "the bound is family config" do
+      Application.put_env(:ash_judgments, :families, %{
+        clinic_triage: %{max_admitted_yes_risk: 0.02}
+      })
+
+      assert {:error, [finding]} = common_scored() |> run_from() |> propose()
+      assert finding.finding == :admitted_yes_risk
+      assert finding.max_admitted_yes_risk == 0.02
+    end
+
+    test "empty input earns nothing and proposes nothing" do
+      assert Calibration.conformal_thresholds("clinic_triage", []) == %{}
+
+      assert {:error, findings} = [] |> run_from() |> propose()
+      assert Enum.map(findings, & &1.finding) == [:n_below_min, :threshold_missing]
+    end
+
+    test "unknown gold is never a yes or a no: nothing is earned" do
+      all_unknown = List.duplicate({0.9, nil}, 400) ++ List.duplicate({0.1, :unknown}, 323)
+      assert Calibration.conformal_thresholds("clinic_triage", all_unknown) == %{}
+
+      assert {:error, [finding]} = all_unknown |> run_from() |> propose()
+      assert finding.finding == :threshold_missing
+
+      # One unknown among clean pairs is enough to earn nothing.
+      one_unknown = [{0.95, :unknown} | common_scored()]
+      assert Calibration.conformal_thresholds("clinic_triage", one_unknown) == %{}
+    end
+
+    test "a single class proposes nothing: all no, or too few yeses" do
+      # All no, at spread scores: λ̂ is earned at the tenth score from the
+      # top (10 errors meet the budget), and the table would admit only
+      # false yeses.
+      all_no = for i <- 1..723, do: {i / 1000, false}
+
+      assert %{"0.016" => %{"admitted_yes" => "10", "admitted_yes_false" => "10", "n_yes" => "0"}} =
+               Calibration.conformal_thresholds("clinic_triage", all_no)
+
+      assert {:error, [%{finding: :n_per_class_below_min, actual: %{"yes" => 0}}]} =
+               all_no |> run_from() |> propose()
+
+      Application.put_env(:ash_judgments, :families, %{clinic_triage: %{min_n_yes: 0}})
+
+      assert {:error, [%{finding: :admitted_yes_risk, upper_bound: 1.0}]} =
+               all_no |> run_from() |> propose()
+
+      Application.delete_env(:ash_judgments, :families)
+
+      # All yes, but fewer than the floor: λ̂ is earned at a looser α, and
+      # 20 yeses cannot show a false share within the bound.
+      Application.put_env(:ash_judgments, :families, %{clinic_triage: %{alpha: 0.05, min_n: 10}})
+      all_yes = List.duplicate({0.9, true}, 20)
+
+      assert {:error, [%{finding: :n_per_class_below_min, actual: %{"yes" => 20}}]} =
+               all_yes |> run_from() |> propose()
+    end
+
+    test "a run that earned λ̂ without readable counts is refused" do
+      for entry <- [
+            %{"threshold" => "0.93"},
+            %{"threshold" => "0.93", "admitted_yes" => "16", "admitted_yes_false" => "10"},
+            %{
+              "threshold" => "0.93",
+              "admitted_yes" => "x",
+              "admitted_yes_false" => "0",
+              "n_yes" => "60"
+            },
+            %{
+              "threshold" => "0.93",
+              "admitted_yes" => "-1",
+              "admitted_yes_false" => "0",
+              "n_yes" => "60"
+            },
+            %{
+              "threshold" => "0.93",
+              "admitted_yes" => "5",
+              "admitted_yes_false" => "6",
+              "n_yes" => "60"
+            },
+            %{
+              "threshold" => "0.93",
+              "admitted_yes" => "0",
+              "admitted_yes_false" => "0",
+              "n_yes" => "60"
+            }
+          ] do
+        run = record_run(n: 723, conformal_thresholds: %{"0.016" => entry})
+
+        assert {:error, [finding]} = propose(run)
+        assert finding.finding == :admitted_yes_risk
+        assert finding.reason == :counts_missing
+        assert finding.upper_bound == nil
+      end
+    end
+
+    test "the publish-time verifier refuses the same run" do
+      run = run_from(rare_scored())
+
+      definition = %{
+        family: "clinic_triage",
+        model_digest: @digest,
+        runtime_version: "0.7.5",
+        region: "ca"
+      }
+
+      assert {:error, [finding]} = Calibration.verify(definition, %{status: :certified}, run)
+      assert finding.finding == :n_per_class_below_min
+      assert finding.class == "yes"
+
+      assert :ok =
+               Calibration.verify(definition, %{status: :certified}, run_from(common_scored()))
+    end
+
+    test "the defaults, the derived floor, and invalid values" do
+      config = FamilyConfig.fetch("clinic_triage")
+      assert config.max_admitted_yes_risk == 0.1
+      assert config.admitted_yes_level == 0.05
+      assert config.min_n_yes == 29
+
+      Application.put_env(:ash_judgments, :families, %{
+        loose: %{max_admitted_yes_risk: 0.2},
+        pinned: %{max_admitted_yes_risk: 0.2, min_n_yes: 50},
+        off: %{max_admitted_yes_risk: 1.0}
+      })
+
+      assert FamilyConfig.fetch("loose").min_n_yes == 14
+      assert FamilyConfig.fetch("pinned").min_n_yes == 50
+      assert FamilyConfig.fetch("off").min_n_yes == 0
+
+      for bad <- [
+            %{max_admitted_yes_risk: 0},
+            %{max_admitted_yes_risk: 1.5},
+            %{max_admitted_yes_risk: nil},
+            %{admitted_yes_level: 1},
+            %{admitted_yes_level: 0},
+            %{min_n_yes: -1},
+            %{min_n_yes: 2.5}
+          ] do
+        Application.put_env(:ash_judgments, :families, %{bad: bad})
+        assert_raise ArgumentError, fn -> FamilyConfig.fetch("bad") end
+      end
     end
   end
 
@@ -625,7 +938,9 @@ defmodule AshJudgments.CalibrationTest do
       run =
         record_run(
           n: 62,
-          conformal_thresholds: %{"0.016" => %{"threshold" => "0.5", "threshold_low" => "0.6"}}
+          conformal_thresholds: %{
+            "0.016" => earned(%{"threshold" => "0.5", "threshold_low" => "0.6"})
+          }
         )
 
       assert {:error, [finding]} =
@@ -636,7 +951,9 @@ defmodule AshJudgments.CalibrationTest do
       run =
         record_run(
           n: 62,
-          conformal_thresholds: %{"0.016" => %{"threshold" => "0.93", "threshold_low" => "0.12"}}
+          conformal_thresholds: %{
+            "0.016" => earned(%{"threshold" => "0.93", "threshold_low" => "0.12"})
+          }
         )
 
       assert :ok = Calibration.verify(definition(), %{status: :certified}, run)
@@ -646,7 +963,9 @@ defmodule AshJudgments.CalibrationTest do
       run =
         record_run(
           n: 62,
-          conformal_thresholds: %{"0.016" => %{"threshold" => "0.5", "threshold_low" => "0.6"}}
+          conformal_thresholds: %{
+            "0.016" => earned(%{"threshold" => "0.5", "threshold_low" => "0.6"})
+          }
         )
 
       assert :ok = Calibration.verify(definition(), %{status: :certified}, run)

@@ -144,6 +144,134 @@ defmodule AshJudgments.Calibration.RiskControl do
   end
 
   @doc """
+  What a table with upper threshold `threshold` admits as yes from
+  `scored`: `%{admitted_yes: m, admitted_yes_false: e, n_yes: p}`.
+
+  - `admitted_yes` — the items scored at or above `threshold`;
+  - `admitted_yes_false` — those whose gold is not `true`. A gold that is
+    not a boolean is never read as a yes, so it counts here;
+  - `n_yes` — the items in `scored` whose gold is `true`.
+
+  The λ̂ rule budgets its errors over all n items. These counts are the
+  admitted yeses alone, which is what `admitted_yes_risk_bound/3` reads.
+  nil when `threshold` is nil.
+
+      scored = [{0.95, true}, {0.9, true}, {0.8, false}, {0.6, true}, {0.2, false}]
+      admitted_yes(scored, 0.8)
+      #=> %{admitted_yes: 3, admitted_yes_false: 1, n_yes: 3}
+  """
+  @doc since: "0.3.4"
+  def admitted_yes(_scored, nil), do: nil
+
+  def admitted_yes(scored, threshold) do
+    admitted = Enum.filter(scored, fn {score, _supports?} -> score >= threshold end)
+
+    %{
+      admitted_yes: length(admitted),
+      admitted_yes_false: Enum.count(admitted, fn {_score, supports?} -> supports? != true end),
+      n_yes: Enum.count(scored, fn {_score, supports?} -> supports? == true end)
+    }
+  end
+
+  @doc """
+  The upper confidence bound on the share of admitted yeses that are
+  false: the one-sided Clopper–Pearson bound at `level` (default 0.05,
+  the audit alarm's level) for `false_admits` errors in `admitted`
+  admitted yeses. It is the largest share `p` with
+  `P(Binomial(admitted, p) ≤ false_admits) ≥ level`, found by bisection
+  over the exact binomial tail, so it is deterministic.
+
+  The λ̂ rule spends one budget of errors over every item. A question with
+  few yeses can spend that budget on its negatives and still meet it, and
+  then most of what the table admits as yes is false. This bound reads the
+  admitted yeses alone. Worked numbers at level 0.05 (rounded):
+
+      admitted_yes_risk_bound(0, 29)    #=> 0.0982
+      admitted_yes_risk_bound(10, 483)  #=> 0.0349
+      admitted_yes_risk_bound(10, 23)   #=> 0.6246
+
+  1.0 when every admitted yes is false. nil when nothing is admitted, or
+  when the counts are not integers with `0 ≤ false_admits ≤ admitted`:
+  no count, no bound.
+  """
+  @doc since: "0.3.4"
+  def admitted_yes_risk_bound(false_admits, admitted, level \\ 0.05)
+
+  def admitted_yes_risk_bound(false_admits, admitted, level)
+      when is_integer(false_admits) and is_integer(admitted) and admitted > 0 and
+             false_admits >= 0 and false_admits <= admitted and is_number(level) and level > 0 and
+             level < 1 do
+    if false_admits == admitted do
+      1.0
+    else
+      bisect_upper(false_admits, admitted, level, false_admits / admitted, 1.0, 0)
+    end
+  end
+
+  def admitted_yes_risk_bound(_false_admits, _admitted, _level), do: nil
+
+  @doc """
+  The fewest admitted yeses at which zero false admits still meets
+  `bound` at `level`: the smallest m with `1 − level^(1/m) ≤ bound`,
+  that is `m ≥ ln(level)/ln(1 − bound)`. Below it no table can meet the
+  bound whatever it admits, so it is the floor a family's yes class must
+  clear (`FamilyConfig`'s `min_n_yes` default). At bound 0.1 and level
+  0.05 it is 29. 0 when `bound` is 1 or more (no bound).
+  """
+  @doc since: "0.3.4"
+  def min_admitted_yes(bound, level \\ 0.05)
+
+  def min_admitted_yes(bound, _level) when bound >= 1, do: 0
+
+  def min_admitted_yes(bound, level) when bound > 0 and level > 0 and level < 1 do
+    m = (:math.log(level) / :math.log(1 - bound)) |> Float.ceil() |> trunc() |> max(1)
+
+    # Float rounding can put the ceiling one off either side of an exact
+    # boundary; the bound itself decides.
+    cond do
+      m > 1 and admitted_yes_risk_bound(0, m - 1, level) <= bound -> m - 1
+      admitted_yes_risk_bound(0, m, level) <= bound -> m
+      true -> m + 1
+    end
+  end
+
+  # 60 halvings put the bound well inside a float's precision on [0, 1].
+  @bisections 60
+
+  defp bisect_upper(_e, _m, _level, _lo, hi, @bisections), do: hi
+
+  defp bisect_upper(e, m, level, lo, hi, step) do
+    mid = (lo + hi) / 2
+
+    if binomial_le(m, e, mid) > level do
+      bisect_upper(e, m, level, mid, hi, step + 1)
+    else
+      bisect_upper(e, m, level, lo, mid, step + 1)
+    end
+  end
+
+  # P(Binomial(m, p) ≤ k), summed in log space so a large m neither
+  # overflows the binomial coefficient nor underflows (1 − p)^m.
+  defp binomial_le(_m, _k, p) when p <= 0.0, do: 1.0
+  defp binomial_le(m, k, _p) when k >= m, do: 1.0
+  defp binomial_le(_m, _k, p) when p >= 1.0, do: 0.0
+
+  defp binomial_le(m, k, p) do
+    log_odds = :math.log(p) - :math.log(1.0 - p)
+    first = m * :math.log(1.0 - p)
+
+    log_terms =
+      Enum.scan(1..k//1, first, fn i, log_term ->
+        log_term + :math.log((m - i + 1) / i) + log_odds
+      end)
+
+    log_terms = [first | log_terms]
+    top = Enum.max(log_terms)
+    total = top + :math.log(Enum.sum(Enum.map(log_terms, &:math.exp(&1 - top))))
+    min(:math.exp(total), 1.0)
+  end
+
+  @doc """
   The audit alarm (design §5): the smallest `k` with
   `P(Binomial(m, α₀) ≥ k) ≤ level` (default 0.05). At m = 200, α₀ = 0.02
   this is 8 — the design's window rule.
