@@ -23,6 +23,11 @@ defmodule AshJudgments.Explain do
     * `:unreadable`, when the reader may not see it: the answer is a `:unreadable` gap that carries no identifier;
     * `nil`, when the row is not there: the answer is a `:not_recorded` gap.
 
+  `:observations` is a list of the observations the reader read, `:unreadable` (none may be seen) or `nil`, or a map from
+  each observation id to its link. A list cannot tell an observation the reader may not see from one that is not there,
+  so an id missing from it is `:not_recorded`. A caller that knows which ids its read withheld passes the map, and each
+  withheld one, marked `:unreadable`, is an `:unreadable` gap that carries no identifier.
+
   A `:person` fact is the answer by itself: a person entered it, and `admission_id` is the host's own reference, which
   this package does not resolve. A fact with no `admission_id` has no recorded decision behind it and reads
   `:not_recorded`. That is how a fact written by `AshJudgments.Facts.Replay` from a payload that carried no
@@ -65,7 +70,7 @@ defmodule AshJudgments.Explain do
   @type links :: %{
           optional(:banding) => link(),
           optional(:evaluation) => link(),
-          optional(:observations) => [map()] | :unreadable | nil
+          optional(:observations) => [map()] | %{optional(term()) => link()} | :unreadable | nil
         }
 
   @doc """
@@ -266,7 +271,7 @@ defmodule AshJudgments.Explain do
         {[], Enum.map(ids, fn _ -> Gap.new!(kind: :unreadable, of: subject) end), 2}
 
       found ->
-        by_id = Map.new(found || [], &{&1.id, &1})
+        by_id = observation_links(found)
 
         {steps, gaps, depth} =
           Enum.reduce(
@@ -280,15 +285,22 @@ defmodule AshJudgments.Explain do
     end
   end
 
-  defp observation_hop(id, by_id, subject, banding_address, ctx, {steps, gaps, depth}) do
-    case Map.fetch(by_id, id) do
-      {:ok, observation} ->
-        {obs_steps, obs_gaps} = observation_steps(banding_address, observation, ctx)
-        {[obs_steps | steps], [obs_gaps | gaps], max(depth, depth_of(observation))}
+  # A map is each observation's own link; a list holds only the readable ones.
+  defp observation_links(%{} = links) when not is_struct(links), do: links
+  defp observation_links(found), do: Map.new(found || [], &{&1.id, &1})
 
-      :error ->
+  defp observation_hop(id, by_id, subject, banding_address, ctx, {steps, gaps, depth}) do
+    case Map.get(by_id, id) do
+      :unreadable ->
+        {steps, [[Gap.new!(kind: :unreadable, of: subject)] | gaps], depth}
+
+      nil ->
         gap = gap(:not_recorded, subject, "an observation behind this banding is not available")
         {steps, [[gap] | gaps], depth}
+
+      observation ->
+        {obs_steps, obs_gaps} = observation_steps(banding_address, observation, ctx)
+        {[obs_steps | steps], [obs_gaps | gaps], max(depth, depth_of(observation))}
     end
   end
 

@@ -287,6 +287,43 @@ defmodule AshJudgments.ExplainTest do
                &match?(%Step{antecedent: %Address{type: "judgment_observation"}}, &1)
              )
     end
+
+    test "an observation the map marks unreadable is :unreadable, names no id, and the others still explain" do
+      s = scenario()
+      hidden = Ash.UUID.generate()
+      missing = Ash.UUID.generate()
+      [readable] = s.links.observations
+      s = put_in(s, [:links, :banding, :observation_ids], [hidden, s.ids.observation, missing])
+
+      e =
+        explain(
+          put_in(s, [:links, :observations], %{
+            hidden => :unreadable,
+            s.ids.observation => readable,
+            missing => nil
+          })
+        )
+
+      assert [%Gap{kind: :unreadable} = unreadable, %Gap{kind: :not_recorded}] = e.gaps
+      assert unreadable == Gap.new!(kind: :unreadable, of: e.subject)
+      refute inspect(e.gaps) =~ hidden
+      refute inspect(e) =~ hidden
+
+      assert Enum.any?(
+               e.steps,
+               &match?(%Step{antecedent: %Address{type: "judgment_observation"}}, &1)
+             )
+    end
+
+    test "an id the map does not hold is :not_recorded, as in a list" do
+      s = scenario()
+      [readable] = s.links.observations
+      absent = Ash.UUID.generate()
+      s = put_in(s, [:links, :banding, :observation_ids], [s.ids.observation, absent])
+      e = explain(put_in(s, [:links, :observations], %{s.ids.observation => readable}))
+
+      assert gap_kinds(e) == [:not_recorded]
+    end
   end
 
   describe "a person-grade fact" do
