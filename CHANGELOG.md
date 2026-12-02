@@ -12,6 +12,10 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ## [Unreleased]
 
+- `AshJudgments.Explain.fact/3` takes `:observations` as a map from each observation id to its link (the record,
+  `:unreadable` or `nil`), as well as a list. An observation the map marks `:unreadable` is an `:unreadable` gap that
+  names nothing; before, a caller could only leave a withheld observation out of the list, where it read
+  `:not_recorded`. A list reads as before.
 - A band table is not proposed when most of what it admits as yes is false. λ̂ spends one
   error budget over all n items, so a question with few yeses could meet α with its
   admitted yeses mostly false. `Calibration.conformal_thresholds/2` now records what the
