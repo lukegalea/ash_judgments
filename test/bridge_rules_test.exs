@@ -27,10 +27,10 @@ defmodule AshJudgments.BridgeRulesTest do
   @subject3 %{"type" => "AshJudgments.Test.Note", "id" => "note-3"}
 
   # A crisp, test-owned predicate namespace (§7.4: one namespace with the
-  # judged question ids — the crisp spelling is legal and keeps the IR
-  # atom names host-declared).
+  # judged question ids). IR fact names are strings, so the stored
+  # spelling is the IR name too.
   @predicate "triage_urgent"
-  @ir_predicate_name :triage_urgent
+  @choice_question_id "judgment:v0:AshJudgments.Test.Appointment#judgments/triage_urgency"
   @grade_floor :grant
   @observation_id "88888888-8888-4888-8888-888888888888"
 
@@ -109,6 +109,25 @@ defmodule AshJudgments.BridgeRulesTest do
       # The option vocabulary rides one_of (the abstain option included).
       assert "urgent" in choice.one_of
       assert "insufficient" in choice.one_of
+    end
+
+    test "the entries build a fact schema whose :string one_of the verifier checks" do
+      questions =
+        AshJudgments.Registry.questions(AshJudgments.Test.Note) ++
+          AshJudgments.Registry.questions(AshJudgments.Test.Appointment)
+
+      schema = questions |> Rules.fact_schema_entries() |> fact_schema()
+
+      assert {:ok, choice} = AshRules.Ir.FactSchema.fetch(schema, @choice_question_id)
+      assert choice.type == :string
+      assert "urgent" in choice.one_of
+
+      assert :ok = AshRules.Verifier.verify(schema, [choice_rule("urgent")])
+
+      assert {:error, [_ | _] = errors} =
+               AshRules.Verifier.verify(schema, [choice_rule("not_an_option")])
+
+      assert inspect(errors) =~ "not_an_option"
     end
 
     test "type per answer kind: choice → string, noul → boolean" do
@@ -218,6 +237,67 @@ defmodule AshJudgments.BridgeRulesTest do
     end
   end
 
+  describe "facts_and_snapshot/3" do
+    test "the triples carry the predicate as its string, and the direct evaluator reads them" do
+      materialise!(holds: true, value: true)
+
+      assert {:ok, %{facts: facts, snapshot_hash: "sha256:" <> _, omissions: []}} =
+               Rules.facts_and_snapshot(@subject, [@predicate], min_grade: @grade_floor)
+
+      assert facts == [{@subject, @predicate, true}]
+
+      bundle =
+        AshRules.Ir.Bundle.new(
+          [boolean_rule(@predicate)],
+          [AshRules.Ir.Fact.new(@predicate, :boolean, missing: :unknown)]
+        )
+
+      assert {:ok, result} = AshRules.Evaluator.evaluate(bundle, facts)
+      assert [%{outcome: :noncompliant}] = AshRules.Result.findings(result)
+    end
+
+    test "a predicate no bundle declares is returned, not refused here" do
+      undeclared = "never_declared_#{System.unique_integer([:positive])}"
+      materialise!(predicate: undeclared)
+
+      assert {:ok, %{facts: [{@subject, ^undeclared, true}]}} =
+               Rules.facts_and_snapshot(@subject, [undeclared], min_grade: @grade_floor)
+    end
+
+    test "deriving and evaluating facts for 100 fresh predicate names creates no atoms" do
+      # Once with throwaway names to load every module the path passes
+      # through: loading a module adds its own atoms, which is not what this
+      # measures.
+      warm = fresh_predicates(2)
+      materialise_each!(warm)
+      _ = derive_and_evaluate(warm)
+
+      # The atom count is VM-wide, and another process (the logger, the
+      # test formatter, a Postgrex connection) can load a module
+      # mid-measurement. A path that made atoms would add at least one per
+      # name on every attempt, so one clean attempt out of three is proof.
+      attempts =
+        for _attempt <- 1..3 do
+          names = fresh_predicates(100)
+          materialise_each!(names)
+          before = :erlang.system_info(:atom_count)
+
+          assert {:ok, result} = derive_and_evaluate(names)
+          assert length(AshRules.Result.findings(result)) == 100
+
+          delta = :erlang.system_info(:atom_count) - before
+
+          for name <- names do
+            assert_raise ArgumentError, fn -> String.to_existing_atom(name) end
+          end
+
+          delta
+        end
+
+      assert 0 in attempts, "atom count grew on every attempt: #{inspect(attempts)}"
+    end
+  end
+
   describe "escalate-means-omission obligations" do
     test "review writes nothing; the predicate stays unknown" do
       assert {verdict, _} = materialise!(result: :review)
@@ -307,29 +387,15 @@ defmodule AshJudgments.BridgeRulesTest do
       %{in: q_in, out: q_out, unknown: q_unknown} =
         Query.tri_state(AshJudgments.Test.Fact, subjects, @predicate, min_grade: @grade_floor)
 
-      # The set evaluator over the same facts resource. The IR predicate
-      # name must be an atom whose string spelling matches the stored
-      # predicate (S1-54's probe_query); the test declares the atom via
-      # String.to_atom on a TEST-OWNED constant (bounded vocabulary).
-      # The IR predicate name must be an atom whose string spelling matches
-      # the stored predicate. The atom is created ONCE per VM at compile
-      # time from this module attribute (a compile-time constant — the law
-      # 10 exception).
-      name = @ir_predicate_name
-
+      # The set evaluator over the same facts resource. The IR fact name is
+      # the stored predicate string itself.
       schema =
         AshRules.Ir.FactSchema.new([
-          AshRules.Ir.Fact.new(name, :boolean, missing: :unknown)
+          AshRules.Ir.Fact.new(@predicate, :boolean, missing: :unknown)
         ])
 
-      schema =
-        AshRules.Ir.FactSchema.new([
-          AshRules.Ir.Fact.new(name, :boolean, missing: :unknown)
-        ])
-
-      subject_var = struct(AshRules.Ir.Var, name: :subject)
-
-      predicate = AshRules.Ir.Predicate.new(:has, subject_var, name, true)
+      predicate =
+        AshRules.Ir.Predicate.new(:has, AshRules.Ir.Var.new("subject"), @predicate, true)
 
       {:ok, membership} =
         AshRules.Evaluator.Set.membership(schema, [predicate], AshJudgments.Test.Fact, [])
@@ -365,6 +431,33 @@ defmodule AshJudgments.BridgeRulesTest do
     end
   end
 
+  describe "a Choice fact" do
+    test "its :string one_of schema entry admits the stored option and the evaluator reads it" do
+      materialise!(predicate: @choice_question_id, value: "urgent", holds: true)
+
+      schema =
+        AshJudgments.Registry.questions(AshJudgments.Test.Appointment)
+        |> Rules.fact_schema_entries()
+        |> fact_schema()
+
+      assert {:ok, %{facts: [{@subject, @choice_question_id, "urgent"}] = facts}} =
+               Rules.facts_and_snapshot(@subject, [@choice_question_id], min_grade: @grade_floor)
+
+      urgent = AshRules.Ir.Bundle.new([choice_rule("urgent")], schema)
+      assert {:ok, result} = AshRules.Evaluator.evaluate(urgent, facts)
+      assert [%{outcome: :noncompliant}] = AshRules.Result.findings(result)
+
+      routine = AshRules.Ir.Bundle.new([choice_rule("routine")], schema)
+      assert {:ok, result} = AshRules.Evaluator.evaluate(routine, facts)
+      assert AshRules.Result.findings(result) == []
+
+      # A value outside the declared options is refused, not matched.
+      outside = [{@subject, @choice_question_id, "not_an_option"}]
+      assert {:error, message} = AshRules.Evaluator.evaluate(urgent, outside)
+      assert message =~ "not_an_option"
+    end
+  end
+
   describe "availability" do
     test "degrades to the structured error when ash_rules is off the path" do
       # The dep IS loaded in this repository; the off-path is exercised by
@@ -396,5 +489,69 @@ defmodule AshJudgments.BridgeRulesTest do
         full -> full |> List.to_string() |> Path.dirname() |> to_charlist()
       end
     end
+  end
+
+  defp fact_schema(entries) do
+    entries
+    |> Enum.map(fn entry ->
+      AshRules.Ir.Fact.new(entry.name, entry.type,
+        missing: entry.missing,
+        one_of: entry[:one_of],
+        description: entry.description
+      )
+    end)
+    |> AshRules.Ir.FactSchema.new()
+  end
+
+  defp choice_rule(option) do
+    AshRules.Ir.Rule.new(
+      id: "triage.urgent",
+      name: "triage.urgent",
+      severity: :low,
+      applicability: [
+        AshRules.Ir.Predicate.new(
+          :has,
+          AshRules.Ir.Var.new("subject"),
+          @choice_question_id,
+          option
+        )
+      ],
+      outcome: AshRules.Ir.OutcomeDeclaration.new(:noncompliant, "triage.urgent")
+    )
+  end
+
+  defp boolean_rule(predicate) do
+    AshRules.Ir.Rule.new(
+      id: predicate,
+      name: predicate,
+      severity: :low,
+      applicability: [
+        AshRules.Ir.Predicate.new(:has, AshRules.Ir.Var.new("subject"), predicate, true)
+      ],
+      outcome: AshRules.Ir.OutcomeDeclaration.new(:noncompliant, predicate)
+    )
+  end
+
+  defp fresh_predicates(n) do
+    for _ <- 1..n, do: "never_an_atom_#{System.unique_integer([:positive])}"
+  end
+
+  defp materialise_each!(names) do
+    for name <- names, do: materialise!(predicate: name, id: Ecto.UUID.generate())
+  end
+
+  # Derives the facts through the bridge, builds a bundle over the same
+  # names and evaluates it: the whole path a host runs.
+  defp derive_and_evaluate(names) do
+    {:ok, %{facts: facts}} =
+      Rules.facts_and_snapshot(@subject, names, min_grade: @grade_floor)
+
+    bundle =
+      AshRules.Ir.Bundle.new(
+        Enum.map(names, &boolean_rule/1),
+        Enum.map(names, &AshRules.Ir.Fact.new(&1, :boolean, missing: :unknown))
+      )
+
+    AshRules.Evaluator.evaluate(bundle, facts)
   end
 end

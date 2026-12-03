@@ -19,14 +19,20 @@ generic over any `subject/predicate/value` fact resource.
 ## Fact-schema entries
 
 `Bridge.Rules.fact_schema_entries/1` maps judged questions to
-fact-schema ENTRIES (plain data; building `AshRules.Ir.FactSchema` is
-the host bundle's job, because IR predicate names are atoms and this
-bridge does not manufacture atoms from runtime strings — law 10):
+fact-schema ENTRIES. They are plain data, and building the
+`AshRules.Ir.FactSchema` is the host bundle's job. IR fact names are
+strings, so each entry goes straight into `AshRules.Ir.Fact.new/3`:
+
+    AshRules.Ir.Fact.new(entry.name, entry.type,
+      missing: entry.missing, one_of: entry[:one_of])
+
+The fields:
 
 - `name` — the question_id string (§3.1), one namespace with crisp
   fact-schema names;
 - `type` — per answer kind: `:boolean` (Noul), `:string` (Choice,
-  Evidence — the option vocabulary rides `:one_of`), `:number` (Score);
+  Evidence — the option vocabulary rides `:one_of`, as strings, and the
+  verifier refuses a rule literal outside it), `:number` (Score);
 - `missing: :unknown` — **escalate means omission**: an absent fact is
   unknown, never false (law 7). The materialiser enforces the write
   side (review writes nothing; omit supersedes); the schema entry
@@ -48,6 +54,15 @@ Read-side states are honoured exactly as `AshJudgments.Query.status/4`
 reads them: in scope, at or above the grade floor (Q19), fresh and
 unexpired — both `:in` and `:out` yield triples; every `:unknown`
 reason is an omission.
+
+## The direct evaluator's input: facts_and_snapshot/3
+
+Returns the `facts_for/3` triples, provenance and omissions plus the
+snapshot hash. The triples are `{subject, predicate, value}` with the
+predicate as the question_id string, the spelling ash_rules working
+memory uses, so they go to `AshRules.Evaluator.evaluate/3` as they are.
+No predicate name or value becomes an atom (law 10). A predicate the
+bundle does not declare is refused by the evaluator, which names it.
 
 ## The snapshot hash: snapshot_hash/3
 
