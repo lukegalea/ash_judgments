@@ -45,9 +45,9 @@ defmodule AshJudgments.Registry.Judge.Signals do
     # result, not the answer's). The context carries through unchanged —
     # actor and tenant ride in it — so the engine's caller is the
     # judgment's actor ([L]4).
-    # The literal `:"..."` form over the registry's own declared name —
-    # the same naming convention the transformer generated the action with.
-    judge_action = :"judge_#{question.name}"
+    # The transformer passes the name it generated the judge action with, so
+    # no atom is built here at runtime (Iron Law 10).
+    judge_action = Keyword.fetch!(opts, :judge_action)
 
     judge_input =
       input.resource

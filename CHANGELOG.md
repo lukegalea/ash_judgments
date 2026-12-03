@@ -26,6 +26,9 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ### Changes:
 
+- The generated `judge_<name>_signals` action no longer builds its judge action's name as an atom at
+  runtime: the registry transformer hands it the name it generated the action with. The transformer's own
+  compile-time action names carry the Iron Law 10 compile-time marker (AST-193).
 - `AshJudgments.Explain.fact/3` takes `:observations` as a map from each observation id to its link (the record,
   `:unreadable` or `nil`), as well as a list. An observation the map marks `:unreadable` is an `:unreadable` gap that
   names nothing; before, a caller could only leave a withheld observation out of the list, where it read

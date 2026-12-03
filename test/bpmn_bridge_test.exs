@@ -105,6 +105,14 @@ defmodule AshJudgments.BpmnBridgeTest do
       assert action.returns in [:map, Ash.Type.Map]
     end
 
+    test "the signals action is handed its judge action's name, so it builds no atom at runtime" do
+      action = Ash.Resource.Info.action(AshJudgments.Test.Note, :judge_notes_follow_up_signals)
+
+      assert {AshJudgments.Registry.Judge.Signals, opts} = action.run
+      assert opts[:judge_action] == :judge_notes_follow_up
+      assert Ash.Resource.Info.action(AshJudgments.Test.Note, opts[:judge_action])
+    end
+
     test "questions without bpmn_callable? generate no signals action" do
       refute Ash.Resource.Info.action(
                AshJudgments.Test.Appointment,

@@ -323,13 +323,13 @@ defmodule AshJudgments.Registry.Transformers do
             "Optional key of the invocation this judgment runs for; the ledger row records it as `invocation_id`"
         )
       ],
-      run: {AshJudgments.Registry.Judge.Signals, [question: question.name]}
+      run:
+        {AshJudgments.Registry.Judge.Signals,
+         [question: question.name, judge_action: judge_name(question)]}
     )
   end
 
-  # The literal `:"..."` form: a compile-time interpolation over the
-  # registry's own declared names, not a runtime string (law 10 — the atom
-  # table is compile-time-bounded here, exactly like judge_name/1 above).
+  # law-10: compile-time — one signals action name per declared question
   defp signals_name(question), do: :"judge_#{question.name}_signals"
 
   defp build_matrix_action(question) do
@@ -411,7 +411,10 @@ defmodule AshJudgments.Registry.Transformers do
 
   defp declared_constraint(_question, _key), do: nil
 
+  # law-10: compile-time — one judge action name per declared question
   defp judge_name(question), do: :"judge_#{question.name}"
+
+  # law-10: compile-time — one matrix action name per declared question
   defp matrix_name(question), do: :"judge_#{question.name}_matrix"
 
   defp question_description(%{instructions: instructions}) when is_binary(instructions),
