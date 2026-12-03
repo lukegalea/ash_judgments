@@ -2,7 +2,7 @@
 <!--
 SPDX-FileCopyrightText: 2026 ash_judgments contributors <https://github.com/lukegalea/ash_judgments>
 
-SPDX-License-Identifier: MIT
+SPDX-License-Identifier: LicenseRef-Individual-Use-1.0
 
 Example standing-evaluation process (AST-94): the judged signals via
 ash:call, a band-table step on the promoted signals, a gateway on the

@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 ash_judgments contributors <https://github.com/lukegalea/ash_judgments>
 #
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: LicenseRef-Individual-Use-1.0
 
 defmodule Mix.Tasks.AshJudgments.Judgments.Lock do
   @shortdoc "Regenerate priv/judgments/lock.json for every declared question"

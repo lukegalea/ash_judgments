@@ -2,7 +2,7 @@
 #
 # SPDX-FileCopyrightText: 2026 ash_judgments contributors <https://github.com/lukegalea/ash_judgments>
 #
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: LicenseRef-Individual-Use-1.0
 #
 # Judge this repository's Elixir code against the 26 Iron Laws, using the
 # deterministic judge in ash_agent_tools (`mix ash_agent.laws`). Wired into

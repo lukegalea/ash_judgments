@@ -1,18 +1,106 @@
-MIT License
+# Individual Use Licence 1.0
 
-Copyright (c) 2026 ash_judgments contributors
+Identifier: `LicenseRef-Individual-Use-1.0`
 
-Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
-associated documentation files (the "Software"), to deal in the Software without restriction, including
-without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the
-following conditions:
+**Licensor:** Luke Galea
+**Software:** ash_judgments
+**Effective Date:** 2026-12-03
+**Contact:** luke@ideaforge.org
 
-The above copyright notice and this permission notice shall be included in all copies or substantial
-portions of the Software.
+The licensor decides which organisations may use this software. Individuals may still read, study and experiment with it.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT
-LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO
-EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
-IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
-USE OR OTHER DEALINGS IN THE SOFTWARE.
+## Not Open Source
+
+This is a source-available licence. It is not an open-source licence. It does not meet the Open Source Definition. You do not get every right that an open-source licence would give.
+
+## Acceptance
+
+You do not need to agree to these terms to read the public source. To use the software, or to distribute it, you must agree to them. Every licence below is conditional on these terms. Using or distributing the software means you agree.
+
+## Copyright Licence
+
+The licensor grants everyone a copyright licence to read, download, and copy the source of the software for study.
+
+If you are an individual, acting only for yourself and not on behalf of any organisation, the licensor also grants you a copyright licence to use, copy, and modify the software, and to run copies on machines you control, for personal study, evaluation, education, or research.
+
+That individual licence does not allow production use. It does not allow running the software on data about real people other than data about you. Personal research on fictional or synthetic data is allowed.
+
+## Organisations
+
+If you are an organisation, or if you act for or on behalf of an organisation, you may not use, copy, or modify the software, except to read and study the source, unless the licensor gives you a separate written licence.
+
+**Organisation** means a company, partnership, sole proprietorship acting commercially, nonprofit, charity, educational or research institution, government, government agency, public body, law enforcement agency, military body, intelligence body, or anyone acting as their employee, contractor, or agent.
+
+Acting on behalf of an organisation includes using the software in the course of work or a role, even on your own computer.
+
+There is no exception for government, public safety, charity, education, or research.
+
+To request a written licence, contact luke@ideaforge.org.
+
+## No Hosted Service
+
+Without a written licence from the licensor, you may not provide the software, or any functionality of it, to others as a hosted or managed service. You may not make the software available to third parties over a network.
+
+## Dependencies
+
+Using software that includes, links to, depends on, or calls this software counts as using this software. Adding this software as a dependency of another package does not take that package, or anyone who installs or runs it, outside this licence. This applies even if you get the software through a package manager and never edit it.
+
+## Distribution
+
+You may share copies of the software, modified or not, only under this licence. When you share a copy, you must:
+
+1. include the full text of this licence;
+2. keep this Required Notice line, exactly:
+
+   **Required Notice:** Copyright Luke Galea (https://github.com/lukegalea/ash_judgments)
+
+3. mark each file you changed, and the date of the change; and
+4. not add terms that conflict with this licence.
+
+You may not sublicense the software. You may not relicense it.
+
+## No Other Rights
+
+The licensor reserves all rights not granted here. You may not use the software except as this licence allows.
+
+The licensor may grant other licences, including commercial licences, to anyone, on any terms. Nothing in this licence limits that.
+
+## Patent Licence
+
+The licensor grants you a patent licence to make, use, and copy the software, for uses this licence permits, to the extent the licensor holds patents that read on the software. This patent licence ends if you, or anyone you control, bring or threaten a claim that the software, a derivative of it, or a combination with other software, infringes a patent.
+
+## Earlier Versions
+
+Versions of the software released before 2026-12-03 under the MIT licence remain under the MIT licence (SPDX: MIT). This licence applies to versions released on or after 2026-12-03.
+
+## Violations and Termination
+
+If you break this licence, or if you use the software without agreeing to it, your licences under it end.
+
+If the licensor gives you written notice of a first breach, you have 30 days from the notice to stop the breach and cure it. If you cure in time, your licences continue. There is no cure period for a second breach.
+
+When your licences end, stop using the software and delete your copies. You may keep copies that a backup system will delete in the ordinary course, and copies you need to show that you complied.
+
+## No Warranty
+
+The software comes as is. The licensor disclaims all warranties, express or implied, including merchantability, fitness for a particular purpose, and non-infringement, to the extent the law allows.
+
+## No Liability
+
+The licensor is not liable for any claim, damage, or other liability arising from the software or your use of it, to the extent the law allows.
+
+## Governing Law
+
+This licence is governed by the laws of the Province of Ontario and the federal laws of Canada that apply there, excluding their conflict-of-law rules. The courts of Ontario have exclusive jurisdiction.
+
+## Definitions
+
+**Software** means ash_judgments, in source and object form, including documentation and every version the licensor releases on or after 2026-12-03 under this licence.
+
+**Production use** means using the software as part of a product, service, or ongoing operation. Testing, evaluation, education, and personal research are not production use.
+
+**Written licence** means a licence signed by the licensor.
+
+**You** means the person or organisation that agrees to these terms, or that uses the software.
+
+**Control** means owning more than half of an entity, or being able to direct its decisions.

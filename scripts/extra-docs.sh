@@ -2,7 +2,7 @@
 #
 # SPDX-FileCopyrightText: 2026 ash_judgments contributors <https://github.com/lukegalea/ash_judgments>
 #
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: LicenseRef-Individual-Use-1.0
 #
 # Validate the agent-facing markdown (AGENTS.md) and the moduledocs by
 # building the docs with EXTRA_DOCS=AGENTS.md, the ex_doc#2272 pattern (see

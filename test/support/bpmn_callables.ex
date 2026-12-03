@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 ash_judgments contributors <https://github.com/lukegalea/ash_judgments>
 #
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: LicenseRef-Individual-Use-1.0
 
 # The test host's BPMN seams: the `ash:call` callables and the assignment
 # resolver. Test-only — ash_bpmn is a DEV/TEST-ONLY optional dependency
