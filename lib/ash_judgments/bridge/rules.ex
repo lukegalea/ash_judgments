@@ -65,11 +65,14 @@ defmodule AshJudgments.Bridge.Rules do
   — escalate-means-omission: an absent fact is unknown, never false
   (law 7).
 
-  Entries are deliberately plain data: building
-  `AshRules.Ir.FactSchema` structs is the host bundle's job (IR
-  predicate names are atoms there; the question_id strings are the
-  table's spelling), and this bridge does not manufacture atoms from
-  runtime strings (law 10).
+  Entries are deliberately plain data, and building the
+  `AshRules.Ir.FactSchema` is the host bundle's job. Each entry maps onto
+  `AshRules.Ir.Fact.new/3` as it stands: IR fact names are strings, so
+  the question_id is the IR name too, and `one_of` on a `:string` fact
+  is a declared vocabulary the verifier checks literals against.
+
+      AshRules.Ir.Fact.new(entry.name, entry.type,
+        missing: entry.missing, one_of: entry[:one_of])
   """
   @spec fact_schema_entries([AshJudgments.Registry.Question.t()]) :: [map()]
   def fact_schema_entries(questions) when is_list(questions) do
@@ -281,16 +284,18 @@ defmodule AshJudgments.Bridge.Rules do
 
   @doc """
   Convenience: the current FACTS for `wanted` as the triples the direct
-  evaluator consumes (`{subject, predicate_name, value}` with the
-  predicate as an ATOM — the ash_rules working-memory spelling), plus the
-  fact snapshot hash. The atom names must already exist (the host bundle
-  declares them); unknown strings raise, by design — the bundle and the
-  facts table must agree on the vocabulary.
+  evaluator consumes (`{subject, predicate, value}`, the predicate as the
+  question_id string, which is the ash_rules working-memory spelling),
+  plus the fact snapshot hash, the provenance and the omissions of
+  `facts_for/3`. No predicate name becomes an atom. The bundle and the
+  facts table must still agree on the vocabulary: a predicate the host
+  bundle does not declare is refused by the evaluator, which names it
+  (`AshRules.Facts.prepare/2`).
   """
   @spec facts_and_snapshot(map(), wanted(), keyword()) ::
           {:ok,
            %{
-             facts: [tuple()],
+             facts: [{map(), String.t(), term()}],
              snapshot_hash: String.t(),
              provenance: map(),
              omissions: [String.t()]
@@ -300,13 +305,7 @@ defmodule AshJudgments.Bridge.Rules do
     with {:ok, %{facts: facts, provenance: provenance, omissions: omissions}} <-
            facts_for(subject, wanted, opts),
          {:ok, hash} <- snapshot_hash(subject, wanted, opts) do
-      atom_facts =
-        Enum.map(facts, fn {s, predicate, value} ->
-          {s, String.to_existing_atom(predicate), value}
-        end)
-
-      {:ok,
-       %{facts: atom_facts, snapshot_hash: hash, provenance: provenance, omissions: omissions}}
+      {:ok, %{facts: facts, snapshot_hash: hash, provenance: provenance, omissions: omissions}}
     end
   end
 end

@@ -12,6 +12,20 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ## [Unreleased]
 
+### Breaking Changes:
+
+- Requires an `ash_rules` whose rule IR names are strings (lukegalea/ash_rules 7aa1f34d or later).
+  `AshJudgments.Bridge.Rules.facts_and_snapshot/3` now returns its triples with the predicate as the
+  question_id string, `{subject, "triage_urgent", true}`, where it returned the predicate as an existing
+  atom. Pass the triples to `AshRules.Evaluator.evaluate/3` as they are. If your code matched on an atom
+  predicate in those triples, match on the string. Build your bundle's fact schema with string names: each
+  `fact_schema_entries/1` entry goes straight into `AshRules.Ir.Fact.new(entry.name, entry.type,
+  missing: entry.missing, one_of: entry[:one_of])`, with no atom to declare first.
+- `facts_and_snapshot/3` no longer raises `ArgumentError` for a predicate whose atom did not exist. The
+  evaluator now refuses a predicate the bundle does not declare, and names it.
+
+### Changes:
+
 - `AshJudgments.Explain.fact/3` takes `:observations` as a map from each observation id to its link (the record,
   `:unreadable` or `nil`), as well as a list. An observation the map marks `:unreadable` is an `:unreadable` gap that
   names nothing; before, a caller could only leave a withheld observation out of the list, where it read
