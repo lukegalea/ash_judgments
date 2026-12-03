@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 ash_judgments contributors <https://github.com/lukegalea/ash_judgments>
 #
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: LicenseRef-Individual-Use-1.0
 
 # The availability contract is a function over *loaded* modules; make sure
 # the test support modules are loaded before any test runs.

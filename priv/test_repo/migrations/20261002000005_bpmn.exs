@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 ash_judgments contributors <https://github.com/lukegalea/ash_judgments>
 #
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: LicenseRef-Individual-Use-1.0
 
 # The six core BPMN engine tables with the default resource table names,
 # consolidated from ash_bpmn's own test repo migrations (core six + token

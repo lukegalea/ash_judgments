@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 ash_judgments contributors <https://github.com/lukegalea/ash_judgments>
 #
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: LicenseRef-Individual-Use-1.0
 defmodule AshJudgments.A2ui.Calibration do
   @moduledoc """
   The calibration surface: every recorded calibration run, newest first,

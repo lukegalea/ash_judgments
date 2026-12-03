@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 ash_judgments contributors <https://github.com/lukegalea/ash_judgments>
 #
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: LicenseRef-Individual-Use-1.0
 
 # The calibration store (RFC §8.1, AST-91): the run record and the
 # per-family accumulation of labelled pairs. New tables — no record

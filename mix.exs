@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 ash_judgments contributors <https://github.com/lukegalea/ash_judgments>
 #
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: LicenseRef-Individual-Use-1.0
 
 defmodule AshJudgments.MixProject do
   use Mix.Project
@@ -145,7 +145,7 @@ defmodule AshJudgments.MixProject do
 
   defp package do
     [
-      licenses: ["MIT"],
+      licenses: ["LicenseRef-Individual-Use-1.0"],
       links: %{
         "GitHub" => "https://github.com/lukegalea/ash_judgments",
         "Usage rules" => "https://github.com/lukegalea/ash_judgments/blob/HEAD/usage-rules.md"

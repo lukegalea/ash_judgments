@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 ash_judgments contributors <https://github.com/lukegalea/ash_judgments>
 #
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: LicenseRef-Individual-Use-1.0
 defmodule AshJudgments.Banding.ReviewSource do
   @moduledoc """
   What a host supplies so a person reviewing a banding can read the text
