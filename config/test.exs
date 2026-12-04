@@ -35,8 +35,8 @@ config :ash_judgments, :profiles, [
 # The same env pattern ash_agent_tools' test config uses, so the devenv-wrapped
 # invocation from ash_enterprise works unchanged:
 #
-#   cd /home/lukegalea/ash_enterprise && devenv shell -- \
-#     bash -c 'cd /home/lukegalea/ast-forks/ash_judgments && mix test'
+#   cd ../ash_enterprise && devenv shell -- \
+#     bash -c 'cd ../ash_judgments && mix test'
 #
 # devenv's Postgres exports PGHOST/PGPORT (the module resolves the port the
 # server is actually listening on) and DB_USER/DB_PASSWORD; DB_HOST is honoured

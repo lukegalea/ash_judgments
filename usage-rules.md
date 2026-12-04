@@ -85,7 +85,7 @@ must not.
   access for tenants with no recorded setting; unknown tenants never opt in by silence.
 - `base_url` and `api_key` resolve from the environment at call time; never commit a
   literal key or endpoint to config or source.
-- Profiles are swappable data, never code. The homelab models are prototype
+- Profiles are swappable data, never code. Today's models are prototype
   instruments — models are re-chosen at launch — so no model id, endpoint or key
   literal belongs in source. Hosts that route models across hosts do it with a config
   map (`:model_routes`), whose missing entries fail loud rather than silently falling

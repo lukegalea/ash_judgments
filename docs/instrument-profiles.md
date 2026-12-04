@@ -14,7 +14,7 @@ allowed to hardcode a model:
 | **Identity** | `model` id + `digest` (sha256 as the runtime reports it) | a tag is never enough; `pin: :required` demands the digest |
 | **Runtime/transport** | a ReqLLM model spec: inline (with execution metadata) for an in-zone runtime, catalog string for a hosted one | the wire is upstream `ash_ai` + `req_llm`; this package ships no client or provider |
 | **Residency class** | `residency` (`in_cluster \| sub_processor`) and `region` | guarded against the stack's region; the tenant opt-out is enforced next to the client |
-| **Replacement** | host config — swappable data | the homelab models are prototype instruments; models are re-chosen at launch, so nothing model-specific lives in code |
+| **Replacement** | host config — swappable data | today's models are prototype instruments; models are re-chosen at launch, so nothing model-specific lives in code |
 
 ## Declaring profiles
 

@@ -39,7 +39,7 @@ Facts: stdout is pure JSON (parse it; don't eyeball); first invocation pays mix-
   Never `import` or `require` an optional dependency's module outside such a gate: both
   resolve at compile time and break hosts without it. `scripts/no-optional-deps.sh`
   (a CI job) compiles the package in a host that has none of them.
-- Profiles are model-agnostic by design: the homelab models are prototype instruments,
+- Profiles are model-agnostic by design: today's models are prototype instruments,
   re-chosen at launch. No model id, endpoint or key literal ever enters source or config —
   profiles are host config data resolving `{:system, var}` at call time.
 - Every source file carries its SPDX header; prose/dotfiles are annotated in REUSE.toml.
@@ -56,11 +56,12 @@ Facts: stdout is pure JSON (parse it; don't eyeball); first invocation pays mix-
 - The dual contract test needs a reachable instrument and is excluded from ordinary
   runs: `OLLAYA_BASE_URL=... OLLAYA_MODEL=... mix test --only instrument_contract`.
   No default model exists in this repository on purpose.
-- On the development host, use the `ash_enterprise` devenv (Postgres + toolchain):
+- With an `ash_enterprise` checkout beside this one, its devenv provides Postgres and the
+  toolchain:
 
   ```bash
-  cd /home/lukegalea/ash_enterprise && devenv shell -- \
-    bash -c 'cd /home/lukegalea/ast-forks/ash_judgments && mix test'
+  cd ../ash_enterprise && devenv shell -- \
+    bash -c 'cd ../ash_judgments && mix test'
   ```
 
 - The iron-laws judge and docs validation are dev-env steps (`ash_agent_tools` and
