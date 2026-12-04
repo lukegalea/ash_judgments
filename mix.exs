@@ -115,6 +115,21 @@ defmodule AshJudgments.MixProject do
       {:ash_events,
        github: "lukegalea/ash_events", branch: "main-no-rollback", optional: true, override: true},
       {:opentelemetry_ash, "~> 0.1", optional: true},
+      # The acceptance judge's behaviours (AshJudgments.Acceptance implements its
+      # decide and verdict stages). Pinned to the ref this was tested against;
+      # move the pin when the agent-run evidence work lands on its main branch.
+      {:ash_acceptance,
+       github: "lukegalea/ash_acceptance",
+       ref: "1ac29ccbb1f7742d60ab05541d349a6407937001",
+       optional: true},
+      # ash_acceptance pins ash_journeys by ref and ash_agent_tools (dev/test) leaves it
+      # unpinned; settle it at ash_acceptance's ref for this repository's own builds.
+      # An override is local to this project: consumers resolve their own.
+      {:ash_journeys,
+       github: "lukegalea/ash_journeys",
+       ref: "2355fde3293a3166e0458e66ae5e2e68fde47bc4",
+       optional: true,
+       override: true},
 
       # The test support app persists its resources on a real PostgreSQL
       # (sandboxed TestRepo, :db-tagged tests, SKIP_DB=1 to exclude).
