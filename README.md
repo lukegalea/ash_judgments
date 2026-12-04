@@ -258,9 +258,10 @@ Two Phase-4 refinements ride along at cut-over:
   current-digest pointer MAY be kept as digest *periods* (`strategy
   :context`) — written same-transaction with subject changes — which
   unlocks as-of staleness: `digest_at(T, subject, question)` against the
-  fact-period's recorded digest, inexpressible in the legacy pointer. The
-  reference implementation is vpm_poc's `add_subject_digest_periods`
-  migration; the RFC text lands at the next errata cycle.
+  fact-period's recorded digest, inexpressible in the legacy pointer. A
+  reference implementation exists in a downstream host (an
+  `add_subject_digest_periods` migration); the RFC text lands at the next
+  errata cycle.
 
 ## Installation
 
@@ -294,12 +295,12 @@ Any PostgreSQL works. The suite reads the usual env vars (`DB_USER`, `DB_PASSWOR
 `ash_judgments_test` database on the fly, and runs DB tests under the `:db` tag —
 `SKIP_DB=1 mix test` excludes them for runs without a database.
 
-On the programme's development host, the `ash_enterprise` devenv provides Postgres and
-the Elixir toolchain, so the suite runs as:
+With an [ash_enterprise](https://github.com/lukegalea/ash_enterprise) checkout next to
+this one, its devenv provides Postgres and the Elixir toolchain:
 
 ```bash
-cd /home/lukegalea/ash_enterprise && devenv shell -- \
-  bash -c 'cd /home/lukegalea/ast-forks/ash_judgments && mix test'
+cd ../ash_enterprise && devenv shell -- \
+  bash -c 'cd ../ash_judgments && mix test'
 ```
 
 The dual contract test runs against a reachable instrument, on demand:

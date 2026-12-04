@@ -7,8 +7,8 @@ defmodule AshJudgments.TestRepo do
   The sandboxed PostgreSQL repo behind the test support app.
 
   Test-only, like the fixtures it serves: the later CORE tickets record
-  judgments on host resources, and a host resource is AshPostgres in this
-  programme, so exercising anything ledger-shaped means a real database. The
+  judgments on host resources, and a host resource is AshPostgres in every
+  host so far, so exercising anything ledger-shaped means a real database. The
   library code itself never touches it — `lib/` is data-layer agnostic.
   """
 
@@ -23,7 +23,7 @@ defmodule AshJudgments.TestRepo do
   # the server image).
   def installed_extensions, do: ["uuid-ossp", "citext", "ash-functions", "btree_gist"]
 
-  # Phase 0 pins the declared floor to the server the programme develops
+  # Phase 0 pins the declared floor to the server the package is developed
   # against (PostgreSQL 18; the ash_enterprise devenv provides 18.4). This is
   # ash_postgres' feature-gating declaration, not a runtime server check.
   def min_pg_version, do: %Version{major: 18, minor: 0, patch: 0}

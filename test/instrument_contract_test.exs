@@ -20,7 +20,7 @@ defmodule AshJudgments.InstrumentContractTest do
 
   - **Local** — runs when `OLLAYA_BASE_URL` is set. `OLLAYA_MODEL` names
     the model (deliberately required: the architecture is model-agnostic
-    and the homelab models are prototype instruments, so nothing here
+    and today's models are prototype instruments, so nothing here
     defaults one). `OLLAYA_DIGEST`, when set, is the pin AC-4 verifies —
     a mismatch fails the suite naming both digests.
   - **Hosted** — runs when `TYPESAFE_API_KEY` is set. Opt-in, never on

@@ -19,7 +19,7 @@ defmodule AshJudgments.Profile do
   - **residency class** — `:in_cluster | :sub_processor` and a region,
     guarded against the running stack's configured region (law 10);
   - **replacement** — profiles are swappable data declared in host config
-    (`config :ash_judgments, :profiles`), never code. The homelab models
+    (`config :ash_judgments, :profiles`), never code. Today's models
     are prototype instruments; models are re-chosen at launch, so nothing
     model-specific may live in this package.
 
