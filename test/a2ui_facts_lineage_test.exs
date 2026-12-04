@@ -29,12 +29,15 @@ defmodule AshJudgments.A2uiFactsLineageTest do
     end
 
     Ecto.Adapters.SQL.Sandbox.checkout(AshJudgments.TestRepo)
+    region = Application.get_env(:ash_judgments, :region)
     Application.put_env(:ash_judgments, :region, :ca)
     Application.put_env(:ash_judgments, :ledger, Judgment)
     Application.put_env(:ash_judgments, :facts, Fact)
 
     on_exit(fn ->
-      for key <- [:region, :ledger, :facts], do: Application.delete_env(:ash_judgments, key)
+      # :region is stack config from config/test.exs: restore it, never delete it.
+      Application.put_env(:ash_judgments, :region, region || :ca)
+      for key <- [:ledger, :facts], do: Application.delete_env(:ash_judgments, key)
     end)
 
     :ok
