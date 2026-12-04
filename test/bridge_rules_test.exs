@@ -458,6 +458,83 @@ defmodule AshJudgments.BridgeRulesTest do
     end
   end
 
+  # Issue #42: the set evaluator filters the facts table with
+  # `value == ^probe`. The column and the probe literal must both be JSON,
+  # or a string-valued fact (a Choice) never matches.
+  describe "the set evaluator over stored fact values" do
+    test "a Choice fact is in for its option, out for another, unknown when absent" do
+      materialise!(predicate: @choice_question_id, value: "urgent", holds: true)
+
+      # @subject2 has facts, but not this one: it is in the universe and
+      # its Choice is unknown, never folded into out.
+      materialise!(
+        subject: @subject2,
+        value: true,
+        id: "66666666-6666-4666-8666-666666666666"
+      )
+
+      schema =
+        AshRules.Ir.FactSchema.new([
+          AshRules.Ir.Fact.new(@choice_question_id, :string,
+            missing: :unknown,
+            one_of: ["urgent", "routine"]
+          ),
+          AshRules.Ir.Fact.new(@predicate, :boolean, missing: :unknown)
+        ])
+
+      assert %{in: [@subject], out: [], unknown: [@subject2]} =
+               set_membership(schema, @choice_question_id, "urgent")
+
+      assert %{in: [], out: [@subject], unknown: [@subject2]} =
+               set_membership(schema, @choice_question_id, "routine")
+    end
+
+    test "number and boolean facts are found by their own value" do
+      # These matched over the text column only because a coerced literal's
+      # text happened to equal the stored JSON text. Over jsonb, 1000.0 must
+      # also read back a float: written as 1.0e3, jsonb would return the
+      # integer 1000 and the strict re-verification would drop it.
+      cases = [
+        {"reading_float", :float, 1000.0, 999.5},
+        {"reading_integer", :integer, 80, 81},
+        {"flag", :boolean, true, false},
+        {"flag_false", :boolean, false, true}
+      ]
+
+      for {{name, _type, value, _other}, index} <- Enum.with_index(cases) do
+        materialise!(
+          predicate: name,
+          value: value,
+          holds: value != false,
+          id: "77777777-7777-4777-8777-77777777777#{index}"
+        )
+      end
+
+      schema =
+        AshRules.Ir.FactSchema.new(
+          for {name, type, _value, _other} <- cases,
+              do: AshRules.Ir.Fact.new(name, type, missing: :unknown)
+        )
+
+      for {name, _type, value, other} <- cases do
+        assert set_membership(schema, name, value) == %{in: [@subject], out: [], unknown: []},
+               "#{name} = #{inspect(value)} should be in"
+
+        assert set_membership(schema, name, other) == %{in: [], out: [@subject], unknown: []},
+               "#{name} = #{inspect(other)} should be out"
+      end
+    end
+
+    defp set_membership(schema, name, value) do
+      predicate = AshRules.Ir.Predicate.new(:has, AshRules.Ir.Var.new("subject"), name, value)
+
+      {:ok, membership} =
+        AshRules.Evaluator.Set.membership(schema, [predicate], AshJudgments.Test.Fact, [])
+
+      Map.take(membership, [:in, :out, :unknown])
+    end
+  end
+
   describe "availability" do
     test "degrades to the structured error when ash_rules is off the path" do
       # The dep IS loaded in this repository; the off-path is exercised by

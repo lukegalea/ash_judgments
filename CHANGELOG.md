@@ -14,6 +14,24 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ### Breaking Changes:
 
+- `AshJudgments.Facts.ScalarJson`, the type of a fact's `value` and a banding row's `fact_value`, is
+  stored in a `jsonb` column (issue #42). It stored the canonical JSON text in a `text` column, and a
+  filter literal was not encoded, so `AshRules.Evaluator.Set.membership/4` never found a string-valued
+  fact: a Choice fact `"urgent"` landed in `out` for a probe of `"urgent"`. A write, a filter literal and
+  a load now agree on the JSON value. Hosts regenerate their migration (`mix ash.codegen`) and change the
+  generated type change for each such column into
+
+  ```sql
+  ALTER TABLE facts ALTER COLUMN value TYPE jsonb USING
+    CASE WHEN value ~ '^-?[0-9.]+e'
+      THEN to_jsonb(round(value::numeric, greatest(scale(value::numeric), 1)))
+      ELSE value::jsonb END
+  ```
+
+  Every stored value is JSON text, so the conversion keeps it. `value::jsonb` alone would read a float
+  the earlier version wrote in exponent form (`1000.0` as `1.0e3`) as an integer; the `CASE` keeps its
+  fraction. A loaded value is unchanged: the JSON value, as before.
+
 - Requires an `ash_rules` whose rule IR names are strings (lukegalea/ash_rules 7aa1f34d or later).
   `AshJudgments.Bridge.Rules.facts_and_snapshot/3` now returns its triples with the predicate as the
   question_id string, `{subject, "triage_urgent", true}`, where it returned the predicate as an existing
