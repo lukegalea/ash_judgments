@@ -45,6 +45,20 @@ defmodule AshJudgments.AcceptanceFakeReqLLM do
   end
 end
 
+defmodule AshJudgments.AcceptanceDiag do
+  def check(label) do
+    if Application.get_env(:ash_judgments, :region) == nil do
+      send(:diag_tracer, {:dump, self(), label})
+
+      receive do
+        :dumped -> :ok
+      after
+        2000 -> :ok
+      end
+    end
+  end
+end
+
 defmodule AshJudgments.AcceptanceTest do
   @moduledoc """
   `AshJudgments.Acceptance`: this package's instruments as an `ash_acceptance`
@@ -62,7 +76,7 @@ defmodule AshJudgments.AcceptanceTest do
   setup :configure_stack
 
   setup do
-    IO.puts("DIAG ACCEPT setup region=#{inspect(Application.get_env(:ash_judgments, :region))} #{inspect(self())}")
+    AshJudgments.AcceptanceDiag.check("setup")
     put_test_env(%{"JUDGE_BASE_URL" => "http://127.0.0.1:11435", "JUDGE_API_KEY" => "local"})
     {:ok, conf} = Acceptance.configure(profile: :test_local, req_llm: @fake, concurrency: 1)
     %{conf: conf}
@@ -105,6 +119,7 @@ defmodule AshJudgments.AcceptanceTest do
   } do
     candidates = [%{id: "A1", text: "README: export section"}, %{id: "A2", text: "lib"}]
 
+    AshJudgments.AcceptanceDiag.check("body-decide")
     assert {:ok, [first, second]} = Acceptance.decide(conf, decision_request(), candidates)
 
     assert first.answer == "supports"
@@ -116,6 +131,7 @@ defmodule AshJudgments.AcceptanceTest do
   end
 
   test "verdict cites shortlisted atoms", %{conf: conf} do
+    AshJudgments.AcceptanceDiag.check("body-verdict")
     assert {:ok, %{verdict: "supports", cited_ids: ["A1"], reason: reason}} =
              Acceptance.verdict(conf, verdict_request())
 

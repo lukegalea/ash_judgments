@@ -1,18 +1,23 @@
 
 # DIAG-REGION
 defmodule DiagTracer do
-  def loop do
+  def loop(acc \\ []) do
     receive do
       {:trace_ts, pid, :call, {:application, f, [:ash_judgments, :region | rest]}, caller, ts} ->
-        IO.puts("DIAG #{inspect(ts)} #{inspect(pid)} #{f} #{inspect(rest)} caller=#{inspect(caller)}")
+        loop([{ts, pid, f, rest, caller} | acc])
       {:trace_ts, pid, :call, {:application, f, [:ash_judgments, :region]}, caller, ts} ->
-        IO.puts("DIAG #{inspect(ts)} #{inspect(pid)} #{f} caller=#{inspect(caller)}")
-      _ -> :ok
+        loop([{ts, pid, f, [], caller} | acc])
+      {:dump, from, label} ->
+        IO.puts("DIAG DUMP #{label} #{inspect(from)} now=#{inspect(:os.timestamp())}")
+        acc |> Enum.take(40) |> Enum.reverse() |> Enum.each(&IO.puts("DIAG " <> inspect(&1)))
+        send(from, :dumped)
+        loop(acc)
+      _ -> loop(acc)
     end
-    loop()
   end
 end
 tracer = spawn(fn -> DiagTracer.loop() end)
+Process.register(tracer, :diag_tracer)
 :erlang.trace(:all, true, [:call, :timestamp, {:tracer, tracer}])
 ms = [{:_, [], [{:message, {:caller}}]}]
 :erlang.trace_pattern({:application, :set_env, 4}, ms, [:global])
