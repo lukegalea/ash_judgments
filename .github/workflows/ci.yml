@@ -50,7 +50,7 @@ jobs:
       # from the runner image.
       - name: Install xmllint
         run: sudo apt-get update -y && sudo apt-get install -y libxml2-utils
-      - run: for i in $(seq 1 25); do mix test > /tmp/run$i.log 2>&1 || { cat /tmp/run$i.log; exit 1; }; done
+      - run: mix test
 
   compile-test:
     name: MIX_ENV=test mix compile --warnings-as-errors

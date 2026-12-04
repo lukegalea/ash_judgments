@@ -15,6 +15,8 @@ defmodule AshJudgments.A2uiTest do
 
   use ExUnit.Case, async: false
 
+  import AshJudgments.Test.ProfileHelpers, only: [put_stack_env: 2]
+
   @moduletag :db
 
   require Ash.Query
@@ -38,12 +40,12 @@ defmodule AshJudgments.A2uiTest do
     end
 
     Ecto.Adapters.SQL.Sandbox.checkout(AshJudgments.TestRepo)
-    Application.put_env(:ash_judgments, :region, :ca)
+    put_stack_env(:region, :ca)
     Application.put_env(:ash_judgments, :ledger, Judgment)
     Application.put_env(:ash_judgments, :review_source, ReviewSource)
 
     on_exit(fn ->
-      for key <- [:region, :ledger, :review_source, :test_band_tables] do
+      for key <- [:ledger, :review_source, :test_band_tables] do
         Application.delete_env(:ash_judgments, key)
       end
     end)

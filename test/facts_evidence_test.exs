@@ -21,6 +21,8 @@ defmodule AshJudgments.FactsEvidenceTest do
 
   use ExUnit.Case, async: false
 
+  import AshJudgments.Test.ProfileHelpers, only: [put_stack_env: 2]
+
   require Ash.Query
 
   alias AshJudgments.Facts.Materialiser
@@ -45,12 +47,11 @@ defmodule AshJudgments.FactsEvidenceTest do
 
     Application.put_env(:ash_judgments, :facts, Fact)
     Application.put_env(:ash_judgments, :ledger, Judgment)
-    Application.put_env(:ash_judgments, :region, :ca)
+    put_stack_env(:region, :ca)
 
     on_exit(fn ->
       Application.delete_env(:ash_judgments, :facts)
       Application.delete_env(:ash_judgments, :ledger)
-      Application.delete_env(:ash_judgments, :region)
     end)
 
     :ok

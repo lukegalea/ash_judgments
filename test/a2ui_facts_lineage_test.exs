@@ -11,6 +11,8 @@ defmodule AshJudgments.A2uiFactsLineageTest do
 
   use ExUnit.Case, async: false
 
+  import AshJudgments.Test.ProfileHelpers, only: [put_stack_env: 2]
+
   @moduletag :db
 
   alias AshJudgments.Registry.Canonical
@@ -29,14 +31,11 @@ defmodule AshJudgments.A2uiFactsLineageTest do
     end
 
     Ecto.Adapters.SQL.Sandbox.checkout(AshJudgments.TestRepo)
-    region = Application.get_env(:ash_judgments, :region)
-    Application.put_env(:ash_judgments, :region, :ca)
+    put_stack_env(:region, :ca)
     Application.put_env(:ash_judgments, :ledger, Judgment)
     Application.put_env(:ash_judgments, :facts, Fact)
 
     on_exit(fn ->
-      # :region is stack config from config/test.exs: restore it, never delete it.
-      Application.put_env(:ash_judgments, :region, region || :ca)
       for key <- [:ledger, :facts], do: Application.delete_env(:ash_judgments, key)
     end)
 

@@ -29,8 +29,7 @@ defmodule AshJudgments.LedgerTest do
     end
 
     Ecto.Adapters.SQL.Sandbox.checkout(AshJudgments.TestRepo)
-    Application.put_env(:ash_judgments, :region, :ca)
-    on_exit(fn -> Application.delete_env(:ash_judgments, :region) end)
+    put_stack_env(:region, :ca)
     :ok
   end
 

@@ -34,14 +34,13 @@ defmodule AshJudgments.CacheTest do
 
     Ecto.Adapters.SQL.Sandbox.checkout(AshJudgments.TestRepo)
 
-    Application.put_env(:ash_judgments, :region, :ca)
+    put_stack_env(:region, :ca)
     Application.put_env(:ash_judgments, :ledger, AshJudgments.Test.Judgment)
     Application.put_env(:ash_judgments, :facts, AshJudgments.Test.Fact)
 
     on_exit(fn ->
       Application.delete_env(:ash_judgments, :ledger)
       Application.delete_env(:ash_judgments, :facts)
-      Application.delete_env(:ash_judgments, :region)
     end)
 
     put_test_env(%{"JUDGE_BASE_URL" => "http://127.0.0.1:11435", "JUDGE_API_KEY" => "local"})

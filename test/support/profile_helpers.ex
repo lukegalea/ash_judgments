@@ -63,6 +63,29 @@ defmodule AshJudgments.Test.ProfileHelpers do
     :ok
   end
 
+  @doc """
+  Sets one `:ash_judgments` Application env key for the current test and
+  restores what was there before when the test exits: the previous value
+  back if there was one, the key removed if there was not. Restore, never
+  delete: `:region` is stack config from `config/test.exs`, and a test that
+  deletes it on exit leaves every later test in the run without a region.
+  Application env is node-global, so a module that uses this must be
+  `async: false`.
+  """
+  def put_stack_env(key, value) do
+    previous = Application.fetch_env(:ash_judgments, key)
+    Application.put_env(:ash_judgments, key, value)
+
+    on_exit(fn ->
+      case previous do
+        {:ok, old} -> Application.put_env(:ash_judgments, key, old)
+        :error -> Application.delete_env(:ash_judgments, key)
+      end
+    end)
+
+    :ok
+  end
+
   defp capture_env(keys) do
     Enum.map(keys, &{&1, Application.get_env(:ash_judgments, &1)})
   end
