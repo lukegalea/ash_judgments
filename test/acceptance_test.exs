@@ -59,6 +59,8 @@ defmodule AshJudgments.AcceptanceTest do
 
   @fake AshJudgments.AcceptanceFakeReqLLM
 
+  setup :configure_stack
+
   setup do
     put_test_env(%{"JUDGE_BASE_URL" => "http://127.0.0.1:11435", "JUDGE_API_KEY" => "local"})
     {:ok, conf} = Acceptance.configure(profile: :test_local, req_llm: @fake, concurrency: 1)

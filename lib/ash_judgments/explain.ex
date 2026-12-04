@@ -7,10 +7,13 @@ defmodule AshJudgments.Explain do
   Where a materialised fact came from, on the `ash_provenance` contract.
 
   The chain for an automated admission runs fact, banding (the band table that decided), the decision evaluation (which
-  rules matched), the judgment observations the table read, and the atoms those observations cited:
+  rules matched), the band table's certification, the judgment observations the table read, the instrument that
+  answered each, and the atoms those observations cited:
 
       fact --was_generated_by--> banding --used--> decision evaluation
+                                    |--was_attributed_to-- band table certification
                                     \\--was_derived_from--> observation --was_derived_from--> atom
+                                                               \\--was_associated_with-- instrument
 
   `fact/3` builds that chain from records the caller has already read. It reads nothing itself, so the caller's actor,
   tenant and field policies decide what is passed in, and the explainer never widens them.
@@ -23,6 +26,10 @@ defmodule AshJudgments.Explain do
     * `:unreadable`, when the reader may not see it: the answer is a `:unreadable` gap that carries no identifier;
     * `nil`, when the row is not there: the answer is a `:not_recorded` gap.
 
+  `:certification` is the certification of the band table the banding used (its definition key, version and content hash),
+  when the caller passes the key: a certification record (`status`, `certified_at`, `family`), `:unreadable`, or `nil` when
+  none is recorded, which is a `:not_recorded` gap. A caller that does not pass the key gets no certification hop.
+
   `:observations` is a list of the observations the reader read, `:unreadable` (none may be seen) or `nil`, or a map from
   each observation id to its link. A list cannot tell an observation the reader may not see from one that is not there,
   so an id missing from it is `:not_recorded`. A caller that knows which ids its read withheld passes the map, and each
@@ -32,6 +39,18 @@ defmodule AshJudgments.Explain do
   this package does not resolve. A fact with no `admission_id` has no recorded decision behind it and reads
   `:not_recorded`. That is how a fact written by `AshJudgments.Facts.Replay` from a payload that carried no
   `admission_id` reads, since a replay re-materialises recorded decisions and never re-evaluates one.
+
+  ## What each observation adds
+
+    * **The instrument** that answered: a `:was_associated_with` step whose agent label is the model the runtime
+      reported (`model_version`, or `model_spec_requested` when no version was reported), with the model digest's first
+      eight hex characters, the runtime version and the profile in its summary. An observation that records none of
+      `model_version`, `model_spec_requested` and `model_digest` is a `:not_recorded` gap: no instrument is recorded.
+    * **The evidence** it cites: the `:atoms` hop for its `atom_ids`. An observation that cites no atoms is a
+      `:not_recorded` gap: no evidence is recorded. The document hash and parser version it records, when it does, are
+      named in its step's summary.
+
+  Both gaps are `of` the observation's address.
 
   ## Matched rules
 
@@ -44,7 +63,8 @@ defmodule AshJudgments.Explain do
 
     * `:base` - the address base, an absolute http(s) URI. Required.
     * `:types` - overrides for the address type tokens. Keys `:fact`, `:banding`, `:observation`, `:evaluation`,
-      `:atom`; defaults `"fact"`, `"banding"`, `"judgment_observation"`, `"decision_evaluation"`, `"addressed_atom"`.
+      `:atom`, `:certification`; defaults `"fact"`, `"banding"`, `"judgment_observation"`, `"decision_evaluation"`,
+      `"addressed_atom"`, `"band_table_certification"`.
     * `:atoms` - `(observation_address, atom_ids -> %{steps: [...], gaps: [...]})`, for example
       `&AshEvidence.Explanation.provenance(&1, &2, actor: actor)`. Without it each cited atom is one plain
       `:was_derived_from` step, which says what the observation cited and not whether the atom still exists.
@@ -60,7 +80,8 @@ defmodule AshJudgments.Explain do
     banding: "banding",
     observation: "judgment_observation",
     evaluation: "decision_evaluation",
-    atom: "addressed_atom"
+    atom: "addressed_atom",
+    certification: "band_table_certification"
   }
   @max_depth 3
   @default_max_steps 200
@@ -70,12 +91,14 @@ defmodule AshJudgments.Explain do
   @type links :: %{
           optional(:banding) => link(),
           optional(:evaluation) => link(),
+          optional(:certification) => link(),
           optional(:observations) => [map()] | %{optional(term()) => link()} | :unreadable | nil
         }
 
   @doc """
   Explains `fact` (its `value`) from the records in `links`: `:banding`, `:evaluation` (the banding's
-  `decision_evaluation_id`) and `:observations` (the banding's `observation_ids`).
+  `decision_evaluation_id`), `:certification` (the banding's band table's certification, optional) and
+  `:observations` (the banding's `observation_ids`).
   """
   @spec fact(map(), links(), keyword()) :: {:ok, Explanation.t()} | {:error, term()}
   def fact(fact, links \\ %{}, opts) do
@@ -138,10 +161,13 @@ defmodule AshJudgments.Explain do
         {decision_steps, decision_gaps} =
           decision(subject, banding, banding_address, links, plan, ctx)
 
+        {cert_steps, cert_gaps} = certification(subject, banding, links, plan, ctx)
+
         {obs_steps, obs_gaps, obs_depth} =
           observations(subject, banding, banding_address, links, ctx)
 
-        {fact_steps ++ decision_steps ++ obs_steps, decision_gaps ++ obs_gaps, max(2, obs_depth)}
+        {fact_steps ++ decision_steps ++ cert_steps ++ obs_steps,
+         decision_gaps ++ cert_gaps ++ obs_gaps, max(2, obs_depth)}
 
       {:gap, gap_fun} ->
         {[], [gap_fun.(subject)], 0}
@@ -263,6 +289,59 @@ defmodule AshJudgments.Explain do
 
   defp evaluation_gaps(_answered, _subject), do: []
 
+  # Whether the band table the banding used is certified. Only when the caller passed the link: a host that
+  # does not read certifications gets the chain as before.
+  defp certification(subject, banding, links, plan, ctx) do
+    case Map.fetch(links, :certification) do
+      :error ->
+        {[], []}
+
+      {:ok, :unreadable} ->
+        {[], [Gap.new!(kind: :unreadable, of: subject)]}
+
+      {:ok, %{id: id} = certification} ->
+        {[certification_step(certification, id, plan, ctx)], []}
+
+      {:ok, _none} ->
+        {[],
+         [gap(:not_recorded, subject, "no certification is recorded for #{table_name(banding)}")]}
+    end
+  end
+
+  defp certification_step(certification, id, plan, ctx) do
+    status = Map.get(certification, :status)
+    family = Map.get(certification, :family)
+
+    Step.new!(
+      relation: :was_attributed_to,
+      entity: address(ctx, :certification, id),
+      agent_label: "a person",
+      plan: plan,
+      at: Map.get(certification, :certified_at),
+      granularity: :record,
+      summary:
+        clip(
+          "band table #{certification_word(status)}" <>
+            if(family, do: " for the #{family} family", else: "")
+        )
+    )
+  end
+
+  defp certification_word(status) when status in [nil, :certified, "certified"], do: "certified"
+  defp certification_word(status), do: "certification #{status}"
+
+  defp table_name(banding) do
+    table = Map.get(banding, :band_table) || %{}
+
+    case {field(table, :definition_key), field(table, :definition_version)} do
+      {key, version} when is_binary(key) and not is_nil(version) ->
+        "band table #{key} version #{version}"
+
+      _unknown ->
+        "the band table"
+    end
+  end
+
   defp observations(subject, banding, banding_address, links, ctx) do
     ids = Map.get(banding, :observation_ids) || []
 
@@ -325,12 +404,88 @@ defmodule AshJudgments.Explain do
         granularity: :record,
         summary:
           clip(
-            "#{Map.get(observation, :answer_kind)} answer to #{Map.get(observation, :question_id)}"
+            "#{Map.get(observation, :answer_kind)} answer to #{Map.get(observation, :question_id)}" <>
+              document(observation)
           )
       )
 
-    atoms = ctx.atoms.(address, Map.get(observation, :atom_ids) || [])
-    {[step | atoms.steps], atoms.gaps}
+    {instrument_steps, instrument_gaps} = instrument(address, observation)
+    {evidence_steps, evidence_gaps} = evidence(address, observation, ctx)
+
+    {[step | instrument_steps] ++ evidence_steps, instrument_gaps ++ evidence_gaps}
+  end
+
+  defp document(observation) do
+    case {hash8(Map.get(observation, :document_hash)), Map.get(observation, :parser_version)} do
+      {nil, nil} -> ""
+      {nil, parser} -> " (parser #{parser})"
+      {hash, nil} -> " over document #{hash}"
+      {hash, parser} -> " over document #{hash} (parser #{parser})"
+    end
+  end
+
+  # The instrument that answered: the model the runtime reported, or the one requested when it reported none.
+  defp instrument(address, observation) do
+    version = Map.get(observation, :model_version)
+    requested = Map.get(observation, :model_spec_requested)
+    digest = Map.get(observation, :model_digest)
+
+    case version || requested || (digest && "a model") do
+      nil ->
+        {[], [gap(:not_recorded, address, "no instrument is recorded for this judgment")]}
+
+      label ->
+        step =
+          Step.new!(
+            relation: :was_associated_with,
+            activity: Address.to_trace_ref(address),
+            agent_label: clip(to_string(label)),
+            execution_context: Map.get(observation, :mode),
+            granularity: :record,
+            summary: clip(instrument_summary(observation, version, requested, digest))
+          )
+
+        {[step], []}
+    end
+  end
+
+  defp instrument_summary(observation, version, requested, digest) do
+    [
+      if(version,
+        do: "answered by #{version}",
+        else: "requested #{requested}; the answering version was not recorded"
+      ),
+      digest_part(digest, Map.get(observation, :model_digest_kind)),
+      runtime_part(Map.get(observation, :runtime_version)),
+      profile_part(Map.get(observation, :profile))
+    ]
+    |> Enum.reject(&is_nil/1)
+    |> Enum.join(", ")
+  end
+
+  defp digest_part(nil, _kind), do: nil
+
+  defp digest_part(digest, kind) do
+    label = if kind in [:behavioural, "behavioural"], do: "behavioural digest", else: "digest"
+    "#{label} #{hash8(digest) || String.slice(to_string(digest), 0, 12)}"
+  end
+
+  defp runtime_part(nil), do: nil
+  defp runtime_part(runtime), do: "runtime #{runtime}"
+
+  defp profile_part(nil), do: nil
+  defp profile_part(profile), do: "profile #{profile}"
+
+  # The evidence the observation cites: its atoms, or a gap when it cites none.
+  defp evidence(address, observation, ctx) do
+    case Map.get(observation, :atom_ids) || [] do
+      [] ->
+        {[], [gap(:not_recorded, address, "no evidence recorded: the judgment cites no atoms")]}
+
+      atom_ids ->
+        atoms = ctx.atoms.(address, atom_ids)
+        {atoms.steps, atoms.gaps}
+    end
   end
 
   defp plain_atoms(observation_address, atom_ids) do
