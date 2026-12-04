@@ -13,7 +13,10 @@ if Code.ensure_loaded?(AshAcceptance.Judge.Verdicter) do
     `ash_acceptance` owns the judge as behaviours (`AshAcceptance.Judge.Decider`,
     `AshAcceptance.Judge.Verdicter`, `AshAcceptance.Judge.Component`); this module
     is one implementation of them. Optional: it compiles only when the host has
-    `ash_acceptance`.
+    `ash_acceptance`. Declare it with no `ref:`, and pin the commit in the host's
+    `mix.lock`; it then needs no `override:`:
+
+        {:ash_acceptance, github: "lukegalea/ash_acceptance"}
 
         config :ash_acceptance, :judge,
           embedder: {SomeEmbedder, []},

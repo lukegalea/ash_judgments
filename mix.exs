@@ -116,19 +116,23 @@ defmodule AshJudgments.MixProject do
        github: "lukegalea/ash_events", branch: "main-no-rollback", optional: true, override: true},
       {:opentelemetry_ash, "~> 0.1", optional: true},
       # The acceptance judge's behaviours (AshJudgments.Acceptance implements its
-      # decide and verdict stages). Pinned to its main branch's merge of the
-      # agent-run evidence work.
-      {:ash_acceptance,
-       github: "lukegalea/ash_acceptance",
-       ref: "b90c7f8e8b470618288ae1ef484eb32503cab418",
-       optional: true},
+      # decide and verdict stages). No `ref:`: a host declares the same
+      # `github: "lukegalea/ash_acceptance"` with no ref and pins the commit in its
+      # own mix.lock, with no `override:` (ash_acceptance#12). A `ref:` here would
+      # make every host that pins another commit override it. This package's
+      # mix.lock pins what its CI tests against. It stays a real (optional)
+      # dependency rather than dev/test-only: without the edge, a host may compile
+      # this package before ash_acceptance, and the `Code.ensure_loaded?` guard
+      # around AshJudgments.Acceptance would silently drop the module.
+      {:ash_acceptance, github: "lukegalea/ash_acceptance", optional: true},
       # ash_acceptance pins ash_journeys by ref and ash_agent_tools (dev/test) leaves it
       # unpinned; settle it at ash_acceptance's ref for this repository's own builds.
-      # An override is local to this project: consumers resolve their own.
+      # Dev/test only, so it never enters a host's graph: this package does not
+      # use ash_journeys itself.
       {:ash_journeys,
        github: "lukegalea/ash_journeys",
        ref: "2355fde3293a3166e0458e66ae5e2e68fde47bc4",
-       optional: true,
+       only: [:dev, :test],
        override: true},
 
       # The test support app persists its resources on a real PostgreSQL
