@@ -37,7 +37,7 @@ defmodule AshJudgments.BpmnBridgeTest do
     end
 
     Ecto.Adapters.SQL.Sandbox.checkout(AshJudgments.TestRepo)
-    Application.put_env(:ash_judgments, :region, :ca)
+    put_stack_env(:region, :ca)
     Application.put_env(:ash_judgments, :ledger, AshJudgments.Test.Judgment)
 
     put_test_env(%{"JUDGE_BASE_URL" => "http://127.0.0.1:11435", "JUDGE_API_KEY" => "local"})
@@ -48,9 +48,6 @@ defmodule AshJudgments.BpmnBridgeTest do
 
     on_exit(fn ->
       Application.delete_env(:ash_judgments, :ledger)
-      # Restore, don't delete: :region is stack config from config/test.exs;
-      # other tests' ledger rows need it configured.
-      Application.put_env(:ash_judgments, :region, :ca)
       Application.delete_env(:ash_judgments, :test_judgments_ctx)
     end)
 

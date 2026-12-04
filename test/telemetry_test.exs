@@ -29,7 +29,7 @@ defmodule AshJudgments.TelemetryTest do
       AshJudgments.TestRepo.query!("DELETE FROM " <> table)
     end
 
-    Application.put_env(:ash_judgments, :region, :ca)
+    put_stack_env(:region, :ca)
     Application.put_env(:ash_judgments, :ledger, AshJudgments.Test.Judgment)
     Application.put_env(:ash_judgments, :facts, AshJudgments.Test.Fact)
     Application.put_env(:ash_judgments, :profiles, standard_profiles())
@@ -38,7 +38,6 @@ defmodule AshJudgments.TelemetryTest do
     on_exit(fn ->
       Application.delete_env(:ash_judgments, :ledger)
       Application.delete_env(:ash_judgments, :facts)
-      Application.put_env(:ash_judgments, :region, :ca)
       # RESTORE, don't delete: :profiles is stack config from
       # config/test.exs — later tests' judges resolve through it.
       Application.put_env(:ash_judgments, :profiles, standard_profiles())
