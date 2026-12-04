@@ -23,6 +23,7 @@ defmodule AshJudgments.AvailabilityTest do
 
       assert names == [
                :ash_a2ui,
+               :ash_acceptance,
                :ash_bpmn,
                :ash_compliance,
                :ash_decisions,

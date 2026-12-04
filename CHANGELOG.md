@@ -88,6 +88,13 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ### Features:
 
+- `AshJudgments.Acceptance` answers the decide and verdict stages of an `ash_acceptance` judge
+  (`AshAcceptance.Judge.Decider` and `AshAcceptance.Judge.Verdicter`) with this package's instruments: a
+  profile, over upstream `ash_ai` evaluate. A decision is an `AshAi.Evaluate.Choice` per candidate atom; a
+  verdict is an `AshJudgments.Evaluate.Evidence` over the shortlist with the shortlist's ids as its
+  `source_enum`, so a citation outside it is a cast failure, and `not_applicable` is `insufficient`. Optional:
+  it compiles only when the host has `ash_acceptance`, which `AshJudgments.Availability` now lists.
+
 - **Three-range band tables (S1-86).** An earned table can admit yes at
   or above its threshold, act on a confident no at or below a lower
   threshold, and send the scores between to review.
