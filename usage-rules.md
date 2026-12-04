@@ -148,6 +148,12 @@ missing dep is a structured error, never a crash:
   it, and the generator cannot add it later on its own; repair it with the
   `AshJudgments.Facts.TemporalPrimaryKey` custom statement, not a hand-written
   migration.
+- A fact's `value` (and a banding row's `fact_value`) is `AshJudgments.Facts.ScalarJson`,
+  stored in a `jsonb` column. A host whose column is still `text` (an earlier
+  ash_judgments) regenerates its migration and gives the type change the `USING` clause
+  in the type's moduledoc; the generator emits none and Postgres will not cast text to
+  jsonb on its own. Filter on `value` with the plain term (`value == ^"urgent"`), never
+  with JSON text.
 - `AshJudgments.Facts.Materialiser` is the sole writer of facts. Human verdicts win,
   an omission writes no fact, and exploratory observations are refused
   (`ExploratoryRefused`).

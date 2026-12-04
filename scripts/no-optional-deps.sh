@@ -56,7 +56,7 @@ cd "$host"
 mix deps.get
 mix deps.unlock --unused
 
-optional=(telemetry_metrics ash_rules ash_compliance ash_bpmn ash_decisions ash_events opentelemetry_ash ash_postgres)
+optional=(telemetry_metrics ash_rules ash_compliance ash_bpmn ash_decisions ash_events opentelemetry_ash ash_postgres ash_acceptance ash_journeys)
 deps_listing="$(mix deps)"
 for dep in "${optional[@]}"; do
   if grep -q "^\* $dep " <<<"$deps_listing"; then

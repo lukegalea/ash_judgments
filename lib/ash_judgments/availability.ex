@@ -32,6 +32,7 @@ defmodule AshJudgments.Availability do
           | :ash_events
           | :opentelemetry_ash
           | :ash_a2ui
+          | :ash_acceptance
 
   @integrations [
     %{
@@ -83,6 +84,14 @@ defmodule AshJudgments.Availability do
       consumers: [AshJudgments.A2ui],
       concept:
         "the judgment surfaces a host binds: verdicts, band tables, certifications, calibration, facts"
+    },
+    %{
+      integration: :ash_acceptance,
+      module: AshAcceptance,
+      dep: ~s({:ash_acceptance, github: "lukegalea/ash_acceptance"}),
+      consumers: [AshJudgments.Acceptance],
+      concept:
+        "the acceptance judge's decide and verdict stages answered by this package's instruments"
     }
   ]
 

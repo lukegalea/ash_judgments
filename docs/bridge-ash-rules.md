@@ -82,11 +82,13 @@ never in it — they live on observations reached via `admission_id`.
 
 Facts carry SCALAR JSON first — `true`, `"urgent"`, `80` — so the set
 evaluator's data-layer filter and strict `values_equal?/2` hit scalar
-probes directly. `AshJudgments.Facts.ScalarJson` stores the canonical
-JSON TEXT (RFC §4.3 discipline: sorted keys, decimal strings), which
-makes the column's text equality EXACTLY term equality. Wrapper maps
-only for genuinely composite values (extraction structs), where the
-schema entry declares `:map`.
+probes directly. `AshJudgments.Facts.ScalarJson` stores the JSON value
+in a `jsonb` column, and casts a filter literal to the same JSON value a
+write stores, so the set evaluator's `value == ^probe` compares JSON with
+JSON (issue #42). jsonb compares numbers numerically, so that filter is a
+superset of strict equality and the evaluator re-verifies each candidate.
+Wrapper maps only for genuinely composite values (extraction structs),
+where the schema entry declares `:map`.
 
 ## Escalate-means-omission obligations
 
