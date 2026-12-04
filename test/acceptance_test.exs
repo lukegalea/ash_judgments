@@ -62,6 +62,7 @@ defmodule AshJudgments.AcceptanceTest do
   setup :configure_stack
 
   setup do
+    IO.puts("DIAG ACCEPT setup region=#{inspect(Application.get_env(:ash_judgments, :region))} #{inspect(self())}")
     put_test_env(%{"JUDGE_BASE_URL" => "http://127.0.0.1:11435", "JUDGE_API_KEY" => "local"})
     {:ok, conf} = Acceptance.configure(profile: :test_local, req_llm: @fake, concurrency: 1)
     %{conf: conf}
