@@ -494,4 +494,126 @@ defmodule AshJudgments.LedgerTest do
       assert [%{invocation_id: "inv-42"}] = Ash.read!(AshJudgments.Test.Judgment)
     end
   end
+
+  describe "the model digest's kind" do
+    @fingerprint "fp:" <> String.duplicate("ab", 32)
+
+    test "a behavioural digest is stored and changes the record_hash; a weights row is unchanged" do
+      weights = record!()
+      assert is_nil(weights.model_digest_kind)
+
+      # The same pinned digest as the lineage test: a row without a kind
+      # hashes exactly as it did before the field existed.
+      assert weights.record_hash ==
+               "sha256:20de5dfd9fe20aedee8d9e64b98cedfd7d6c2d82c25b3236dd8cf670d922ac08"
+
+      AshJudgments.TestRepo.query!("DELETE FROM test_judgments")
+      unmarked = record!(model_digest: @fingerprint)
+      AshJudgments.TestRepo.query!("DELETE FROM test_judgments")
+      behavioural = record!(model_digest: @fingerprint, model_digest_kind: :behavioural)
+
+      assert behavioural.model_digest == @fingerprint
+      assert behavioural.model_digest_kind == :behavioural
+      refute behavioural.record_hash == unmarked.record_hash
+    end
+
+    test "a kind other than :behavioural is refused" do
+      for kind <- [:weights, :guessed, "behavioural-ish"] do
+        assert {:error, %Ash.Error.Invalid{}} =
+                 AshJudgments.Test.Judgment
+                 |> Ash.Changeset.for_create(
+                   :record,
+                   observation_inputs(model_digest_kind: kind)
+                 )
+                 |> Ash.create(),
+               "accepted #{inspect(kind)}"
+      end
+    end
+
+    test "the observation inputs mark a digest from a computed source, and only that" do
+      computed =
+        hosted_profile(
+          digest_source: {AshJudgments.Test.DigestSource, result: {:ok, @fingerprint}},
+          digest: @fingerprint
+        )
+
+      question = %{
+        question_id: "judgment:v0:Probe#judgments/deadline_extraction",
+        question_hash: "sha256:" <> String.duplicate("d", 64),
+        version: 1,
+        family: :contract_extraction,
+        type: AshJudgments.Evaluate.Extraction,
+        constraints: [of: :string, source_enum: ["contract/§4"]],
+        profile: computed
+      }
+
+      answer = %AshJudgments.Evaluate.Extraction{status: :found, value: "x", source_ids: []}
+
+      build = fn question, digest ->
+        Record.observation_inputs_for_test(question, answer, %{judgments: %{}}, %{
+          state: %{"t" => "x"},
+          mode: :live,
+          key_inputs: %{model_digest: digest}
+        })
+      end
+
+      marked = build.(question, @fingerprint)
+      assert marked.model_digest == @fingerprint
+      assert marked.model_digest_kind == :behavioural
+
+      # No digest recorded: nothing to mark.
+      refute Map.has_key?(build.(question, nil), :model_digest_kind)
+
+      # A weights profile (here by registry name) leaves the key out, so a
+      # host ledger without the column keeps working.
+      refute Map.has_key?(
+               build.(%{question | profile: :test_local}, "sha256:aa"),
+               :model_digest_kind
+             )
+
+      refute Map.has_key?(
+               build.(%{question | profile: hosted_profile()}, "sha256:aa"),
+               :model_digest_kind
+             )
+
+      refute Map.has_key?(
+               build.(%{question | profile: :no_such_profile}, "sha256:aa"),
+               :model_digest_kind
+             )
+    end
+
+    test "a judge call through a profile with a computed source records the digest and its kind" do
+      previous = Application.get_env(:ash_judgments, :profiles)
+      on_exit(fn -> Application.put_env(:ash_judgments, :profiles, previous) end)
+
+      Application.put_env(:ash_judgments, :profiles, [
+        [
+          name: :test_local,
+          model: "test-model",
+          base_url: {:system, "JUDGE_BASE_URL"},
+          api_key: {:system, "JUDGE_API_KEY", "local"},
+          residency: :in_cluster,
+          region: :ca,
+          digest_source: {AshJudgments.Test.DigestSource, result: {:ok, @fingerprint}},
+          digest: @fingerprint,
+          pin: :required
+        ]
+      ])
+
+      Application.put_env(:ash_judgments, :ledger, AshJudgments.Test.Judgment)
+      on_exit(fn -> Application.delete_env(:ash_judgments, :ledger) end)
+      put_test_env(%{"JUDGE_BASE_URL" => "http://127.0.0.1:11435", "JUDGE_API_KEY" => "local"})
+
+      assert :ok = AshJudgments.Profile.warm(:test_local)
+
+      AshJudgments.Test.Note
+      |> Ash.ActionInput.for_action(:judge_notes_follow_up, %{
+        "input" => %{"text" => "synthetic fingerprint text", "patient_id" => "P-1"}
+      })
+      |> Ash.run_action!(context: %{judgments: %{req_llm: AshJudgments.Test.FakeReqLLM}})
+
+      assert [%{model_digest: @fingerprint, model_digest_kind: :behavioural}] =
+               Ash.read!(AshJudgments.Test.Judgment)
+    end
+  end
 end

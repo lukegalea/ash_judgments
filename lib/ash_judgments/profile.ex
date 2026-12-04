@@ -63,7 +63,9 @@ defmodule AshJudgments.Profile do
 
   `warm/1` verifies a pinned profile against the runtime's model-listing
   endpoint at boot, so a wrong digest or a cold, absent model is a boot
-  failure, never a user request. See `AshJudgments.Profile.Digest`.
+  failure, never a user request. See `AshJudgments.Profile.Digest`. A
+  profile whose runtime reports no digest names a computed source instead
+  (`digest_source:`, see `AshJudgments.Profile.DigestSource`).
   """
 
   @moduledoc since: "0.1.0"
@@ -78,6 +80,7 @@ defmodule AshJudgments.Profile do
     :region,
     :receive_timeout,
     :digest,
+    :digest_source,
     :pin
   ]
 
@@ -85,6 +88,8 @@ defmodule AshJudgments.Profile do
   @type region :: :ca | :us
   @type pin :: :required | :optional
   @type system_ref :: {:system, String.t()} | {:system, String.t(), term()}
+  @typedoc "A computed digest source: an `AshJudgments.Profile.DigestSource` module and its options."
+  @type digest_source :: {module(), keyword()}
   # The struct form references cleanly in docs; `ArgumentError.t()` is not
   # in this docset and ex_doc warns on the reference.
   @type invalid_profile :: %ArgumentError{}
@@ -99,6 +104,7 @@ defmodule AshJudgments.Profile do
           region: region(),
           receive_timeout: pos_integer(),
           digest: system_ref() | String.t() | nil,
+          digest_source: digest_source() | nil,
           pin: pin()
         }
 
@@ -161,6 +167,26 @@ defmodule AshJudgments.Profile do
     end
   end
 
+  defp validate_digest_source(value) do
+    case value do
+      {module, opts} when is_atom(module) and is_list(opts) ->
+        cond do
+          not Keyword.keyword?(opts) ->
+            {:error, "expected {module, keyword_opts}, got #{inspect(value)}"}
+
+          not (Code.ensure_loaded?(module) and function_exported?(module, :compute, 2)) ->
+            {:error,
+             "#{inspect(module)} does not implement AshJudgments.Profile.DigestSource (compute/2)"}
+
+          true ->
+            :ok
+        end
+
+      _ ->
+        {:error, "expected {module, keyword_opts}, got #{inspect(value)}"}
+    end
+  end
+
   @schema [
     name: [type: :atom, required: true, doc: "The profile's name in the registry."],
     provider: [
@@ -201,6 +227,11 @@ defmodule AshJudgments.Profile do
       doc:
         "The expected model digest (sha256 as the runtime reports it), or `{:system, var}` to read it at call time. Required when pin: :required."
     ],
+    digest_source: [
+      type: :digest_source,
+      doc:
+        "`{module, opts}`: an `AshJudgments.Profile.DigestSource` that computes the digest `digest` is verified against, in place of the runtime's model-listing endpoint. For a model whose runtime reports no digest; the result is recorded as a behavioural digest."
+    ],
     pin: [
       type: {:in, [:required, :optional]},
       default: :optional,
@@ -233,6 +264,7 @@ defmodule AshJudgments.Profile do
          region: attrs[:region],
          receive_timeout: attrs[:receive_timeout],
          digest: attrs[:digest],
+         digest_source: attrs[:digest_source],
          pin: attrs[:pin]
        }}
     end
@@ -383,7 +415,9 @@ defmodule AshJudgments.Profile do
 
   @doc """
   Verifies a pinned profile against the runtime at boot: pin, region and
-  the reported digest (`AshJudgments.Profile.Digest.fetch/1`). Returns
+  the reported digest (`AshJudgments.Profile.Digest.fetch/1`: the
+  profile's `digest_source` when it names one, else the runtime's
+  model-listing endpoint). Returns
   `:ok` or `{:error, exception}` — a host `Application.start` task calls
   this (or `warm!/1`) so a wrong pin or an absent model is a boot failure,
   never a user request. Unpinned profiles are only reached for (a
@@ -686,6 +720,7 @@ defmodule AshJudgments.Profile do
 
   defp validate_type(:system_ref, value), do: validate_system_ref(value)
   defp validate_type(:digest, value), do: validate_digest(value)
+  defp validate_type(:digest_source, value), do: validate_digest_source(value)
 
   defp check(true, _reason), do: :ok
   defp check(false, reason), do: {:error, reason}

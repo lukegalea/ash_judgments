@@ -27,6 +27,14 @@ defmodule AshJudgments.Profile.Digest do
   here alone (one façade, explicit timeout from the profile's
   `receive_timeout`, no retries) so the surface stays auditable.
 
+  ## Computed sources
+
+  A profile that names a `digest_source` (`AshJudgments.Profile.DigestSource`)
+  gets its digest from that host module instead of the listing endpoint:
+  the source for a model whose runtime reports no digest. Its result is
+  verified against the pin the same way, and its failures degrade the same
+  way (`DigestUnavailable`). `kind/1` tells the two apart.
+
   Digests are compared as the runtime reports them: the runtime may report
   a short prefix of the full sha256, so a match is prefix-wise (either
   string a prefix of the other, minimum 12 hex characters). Exact matches
@@ -40,12 +48,17 @@ defmodule AshJudgments.Profile.Digest do
   @listing_paths ["/api/ps", "/api/tags"]
 
   @doc """
-  Fetches the digest the runtime reports for the profile's model. Returns
-  `{:ok, digest}` or `{:error, %DigestUnavailable{}}` naming the endpoint
-  and reason.
+  Fetches the digest the runtime reports for the profile's model, or the
+  digest its `digest_source` computes. Returns `{:ok, digest}` or
+  `{:error, %DigestUnavailable{}}` naming the endpoint (or the source) and
+  reason.
   """
   @spec fetch(AshJudgments.Profile.t()) ::
           {:ok, String.t()} | {:error, DigestUnavailable.t()}
+  def fetch(%AshJudgments.Profile{digest_source: {module, opts}} = profile) do
+    compute(profile, module, opts)
+  end
+
   def fetch(%AshJudgments.Profile{} = profile) do
     with {:ok, base} <- listing_base(profile) do
       fetch_from_listings(profile, base)
@@ -85,6 +98,37 @@ defmodule AshJudgments.Profile.Digest do
         {:halt, {:error, reason}}
     end
   end
+
+  # A source's answer is checked, not trusted: only a non-empty string is a
+  # digest. Anything else, a raise included, is DigestUnavailable, so a
+  # source that cannot compute degrades the profile and never lets it pass.
+  defp compute(profile, module, opts) do
+    endpoint = "(computed by #{inspect(module)})"
+
+    case module.compute(profile, opts) do
+      {:ok, digest} when is_binary(digest) ->
+        if String.trim(digest) == "",
+          do: {:error, listing_error(profile, endpoint, :empty_digest)},
+          else: {:ok, digest}
+
+      {:error, reason} ->
+        {:error, listing_error(profile, endpoint, reason)}
+
+      other ->
+        {:error, listing_error(profile, endpoint, {:unexpected_return, other})}
+    end
+  rescue
+    exception ->
+      {:error, listing_error(profile, "(computed by #{inspect(module)})", {:raised, exception})}
+  end
+
+  @doc """
+  The kind of digest a profile's `fetch/1` yields: `:behavioural` when a
+  `digest_source` computes it, `:weights` when the runtime reports it.
+  """
+  @spec kind(AshJudgments.Profile.t()) :: :weights | :behavioural
+  def kind(%AshJudgments.Profile{digest_source: nil}), do: :weights
+  def kind(%AshJudgments.Profile{digest_source: {_module, _opts}}), do: :behavioural
 
   defp read_listing(profile, url) do
     case Req.get(url, receive_timeout: profile.receive_timeout, retry: false) do

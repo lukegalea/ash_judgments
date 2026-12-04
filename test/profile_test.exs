@@ -513,6 +513,150 @@ defmodule AshJudgments.ProfileTest do
     end
   end
 
+  describe "a computed digest source" do
+    @fingerprint "fp:" <> String.duplicate("ab", 32)
+
+    setup do
+      Application.put_env(:ash_judgments, :region, :ca)
+      put_test_env(%{"TYPESAFE_API_KEY" => "hosted-key"})
+      :ok
+    end
+
+    defp computed(result, overrides \\ []) do
+      hosted_profile(
+        Keyword.merge(
+          [
+            digest_source: {AshJudgments.Test.DigestSource, result: result, notify: self()},
+            digest: @fingerprint,
+            pin: :required
+          ],
+          overrides
+        )
+      )
+    end
+
+    test "the schema takes {module, keyword opts} naming a DigestSource" do
+      profile = computed({:ok, @fingerprint})
+      assert {AshJudgments.Test.DigestSource, _opts} = profile.digest_source
+
+      for bad <- [
+            AshJudgments.Test.DigestSource,
+            {AshJudgments.Test.DigestSource, %{result: :x}},
+            {AshJudgments.Test.DigestSource, [:not_a_keyword]},
+            {Enum, []},
+            {NoSuchModule.AtAll, []},
+            "a digest"
+          ] do
+        assert {:error, %ArgumentError{message: "digest_source: " <> _}} =
+                 AshJudgments.Profile.new(
+                   name: :hosted,
+                   model: "jev-1.13.0",
+                   api_key: {:system, "TYPESAFE_API_KEY"},
+                   residency: :sub_processor,
+                   region: :ca,
+                   digest_source: bad
+                 ),
+               "accepted #{inspect(bad)}"
+      end
+    end
+
+    test "warm/1 passes when the computed digest equals the pin, with no listing endpoint" do
+      # A hosted profile has no base_url: without the source, fetch/1 has
+      # nowhere to read a digest from (:not_a_local_profile).
+      profile = computed({:ok, @fingerprint})
+      assert profile.base_url == nil
+
+      assert :ok = AshJudgments.Profile.warm(profile)
+      assert :ok = AshJudgments.Profile.warm!(profile)
+
+      assert_received {:digest_source_called, :hosted, opts}
+      assert opts[:result] == {:ok, @fingerprint}
+      assert AshJudgments.Profile.Digest.kind(profile) == :behavioural
+      assert AshJudgments.Profile.Digest.kind(hosted_profile()) == :weights
+    end
+
+    test "warm/1 fails with DigestMismatch naming both when the computed digest differs" do
+      drifted = "fp:" <> String.duplicate("cd", 32)
+      profile = computed({:ok, drifted})
+
+      assert {:error, %AshJudgments.Profile.DigestMismatch{} = mismatch} =
+               AshJudgments.Profile.warm(profile)
+
+      assert mismatch.expected == @fingerprint
+      assert mismatch.reported == drifted
+
+      assert_raise AshJudgments.Profile.DigestMismatch, fn ->
+        AshJudgments.Profile.warm!(profile)
+      end
+    end
+
+    test "warm/1 verifies a {:system, var} pin against the computed digest, and an unset pin fails" do
+      profile = computed({:ok, @fingerprint}, digest: {:system, "PROBE_FINGERPRINT"})
+
+      put_test_env(%{"PROBE_FINGERPRINT" => @fingerprint})
+      assert :ok = AshJudgments.Profile.warm(profile)
+
+      System.delete_env("PROBE_FINGERPRINT")
+
+      assert {:error, %AshJudgments.Profile.DigestMismatch{reported: @fingerprint}} =
+               AshJudgments.Profile.warm(profile)
+    end
+
+    test "a source error is DigestUnavailable, and a required pin cannot pass warm" do
+      profile = computed({:error, :canary_prompts_timed_out})
+
+      assert {:error, %AshJudgments.Profile.DigestUnavailable{} = unavailable} =
+               AshJudgments.Profile.warm(profile)
+
+      assert unavailable.reason == :canary_prompts_timed_out
+      assert unavailable.endpoint =~ "AshJudgments.Test.DigestSource"
+
+      assert_raise AshJudgments.Profile.DigestUnavailable, fn ->
+        AshJudgments.Profile.warm!(profile)
+      end
+    end
+
+    test "an unpinned profile whose source errors still fails warm: an error never passes" do
+      profile = computed({:error, :no_answer}, digest: nil, pin: :optional)
+
+      assert {:error, %AshJudgments.Profile.DigestUnavailable{reason: :no_answer}} =
+               AshJudgments.Profile.warm(profile)
+    end
+
+    test "an empty, malformed or raising source is DigestUnavailable, never the model name" do
+      for {result, reason} <- [
+            {{:ok, ""}, :empty_digest},
+            {{:ok, "   "}, :empty_digest},
+            {{:ok, nil}, {:unexpected_return, {:ok, nil}}},
+            {:ok, {:unexpected_return, :ok}},
+            {"jev-1.13.0", {:unexpected_return, "jev-1.13.0"}}
+          ] do
+        assert {:error, %AshJudgments.Profile.DigestUnavailable{reason: ^reason}} =
+                 AshJudgments.Profile.Digest.fetch(computed(result)),
+               "passed #{inspect(result)}"
+      end
+
+      raising =
+        hosted_profile(
+          digest_source: {AshJudgments.Test.DigestSource, raise: "fingerprint run crashed"},
+          digest: @fingerprint,
+          pin: :required
+        )
+
+      assert {:error,
+              %AshJudgments.Profile.DigestUnavailable{
+                reason: {:raised, %RuntimeError{message: "fingerprint run crashed"}}
+              }} = AshJudgments.Profile.warm(raising)
+    end
+
+    test "a required pin with a source but no digest still raises MissingPin" do
+      profile = computed({:ok, @fingerprint}, digest: nil)
+
+      assert_raise AshJudgments.Profile.MissingPin, fn -> AshJudgments.Profile.warm(profile) end
+      refute_received {:digest_source_called, _, _}
+    end
+  end
+
   defp restore_profiles! do
     previous = Application.get_env(:ash_judgments, :profiles)
 

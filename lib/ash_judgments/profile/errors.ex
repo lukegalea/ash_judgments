@@ -261,7 +261,8 @@ defmodule AshJudgments.Profile.DigestUnavailable do
   @moduledoc """
   The runtime's model-listing endpoint did not yield a digest for the
   profile's model — unreachable, unexpected shape, or the model is not
-  loaded. A pinned profile cannot be warmed or contract-tested past this.
+  loaded — or the profile's computed `digest_source` could not compute
+  one. A pinned profile cannot be warmed or contract-tested past this.
   """
 
   defexception [:profile_name, :endpoint, :reason, :message]

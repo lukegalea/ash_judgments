@@ -51,6 +51,7 @@ Schema (`AshJudgments.Profile.schema/0` is the executable source):
 | `region` | `:ca \| :us` | required | the region the profile is pinned to |
 | `receive_timeout` | pos integer | `30_000` | a cold load can exceed 10s |
 | `digest` | string \| `{:system, var}` | nil | required when `pin: :required` |
+| `digest_source` | `{module, opts}` | nil | an `AshJudgments.Profile.DigestSource` that computes the digest `digest` is checked against, for a runtime that reports none |
 | `pin` | `:required \| :optional` | `:optional` | compliance paths demand the pin |
 
 `{:system, var}` references resolve at call time, never at boot, so a
@@ -138,6 +139,41 @@ report a short prefix of the full sha256).
 - Digests drift *after* boot surface at the ledger: every judgment row
   records what answered (CORE-LEDGER), and a pinned question whose row's
   digest differs from the profile pin emits `pin_mismatch` (CORE-CACHE).
+
+### A computed digest source
+
+A hosted model API reports no digest, and the model behind a stable name
+can change. For such a model the identity is behavioural: the host runs a
+fixed set of prompts at temperature 0 and hashes the outputs, with anything
+else that should move the identity (the prompt set, the bands, the call
+parameters) in the same hash. The host writes that as a module
+implementing `AshJudgments.Profile.DigestSource` and names it on the
+profile:
+
+```elixir
+[
+  name: :hosted_judge,
+  model: "judge-2026-01",
+  api_key: {:system, "JUDGE_API_KEY"},
+  residency: :sub_processor,
+  region: :ca,
+  digest_source: {MyApp.Judgments.Fingerprint, prompts: :canary_v3},
+  digest: {:system, "JUDGE_FINGERPRINT"},
+  pin: :required
+]
+```
+
+- `digest` stays the pin. The source replaces the listing endpoint as the
+  value the pin is compared with: `warm/1` calls `compute(profile, opts)`
+  once at boot and passes on a match, `DigestMismatch` otherwise.
+- A source that returns `{:error, reason}`, raises, or returns anything
+  but `{:ok, non_empty_string}` gives `DigestUnavailable`, so a `pin:
+  :required` profile fails its boot check. Nothing falls back to the
+  model name, and a `pin: :required` profile with a source but no
+  `digest` still raises `MissingPin`.
+- Ledger rows of the profile carry `model_digest_kind: :behavioural`
+  beside the digest. A row without it carries a weights digest, as every
+  row did before the field existed.
 
 Scope boundary: this is the only outbound HTTP call in the package. It is
 a reachability-and-identity check against the runtime's listing endpoint,
