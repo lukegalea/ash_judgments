@@ -116,11 +116,11 @@ defmodule AshJudgments.MixProject do
        github: "lukegalea/ash_events", branch: "main-no-rollback", optional: true, override: true},
       {:opentelemetry_ash, "~> 0.1", optional: true},
       # The acceptance judge's behaviours (AshJudgments.Acceptance implements its
-      # decide and verdict stages). Pinned to the ref this was tested against;
-      # move the pin when the agent-run evidence work lands on its main branch.
+      # decide and verdict stages). Pinned to its main branch's merge of the
+      # agent-run evidence work.
       {:ash_acceptance,
        github: "lukegalea/ash_acceptance",
-       ref: "1ac29ccbb1f7742d60ab05541d349a6407937001",
+       ref: "b90c7f8e8b470618288ae1ef484eb32503cab418",
        optional: true},
       # ash_acceptance pins ash_journeys by ref and ash_agent_tools (dev/test) leaves it
       # unpinned; settle it at ash_acceptance's ref for this repository's own builds.
