@@ -48,13 +48,11 @@ end
 defmodule AshJudgments.AcceptanceDiag do
   def check(label) do
     if Application.get_env(:ash_judgments, :region) == nil do
-      send(:diag_tracer, {:dump, self(), label})
-
-      receive do
-        :dumped -> :ok
-      after
-        2000 -> :ok
-      end
+      before = Application.get_all_env(:ash_judgments) |> Keyword.keys()
+      loaded = List.keymember?(Application.loaded_applications(), :ash_judgments, 0)
+      Application.put_env(:ash_judgments, :region, :ca)
+      after_put = Application.get_env(:ash_judgments, :region)
+      IO.puts("DIAG NIL #{label} pid=#{inspect(self())} loaded=#{loaded} keys=#{inspect(before)} after_put=#{inspect(after_put)} sandbox_procs=#{length(Process.list())}")
     end
   end
 end

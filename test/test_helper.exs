@@ -1,27 +1,3 @@
-
-# DIAG-REGION
-defmodule DiagTracer do
-  def loop(acc \\ []) do
-    receive do
-      {:trace_ts, pid, :call, {:application, f, [:ash_judgments, :region | rest]}, caller, ts} ->
-        loop([{ts, pid, f, rest, caller} | acc])
-      {:trace_ts, pid, :call, {:application, f, [:ash_judgments, :region]}, caller, ts} ->
-        loop([{ts, pid, f, [], caller} | acc])
-      {:dump, from, label} ->
-        IO.puts("DIAG DUMP #{label} #{inspect(from)} now=#{inspect(:os.timestamp())}")
-        acc |> Enum.take(40) |> Enum.reverse() |> Enum.each(&IO.puts("DIAG " <> inspect(&1)))
-        send(from, :dumped)
-        loop(acc)
-      _ -> loop(acc)
-    end
-  end
-end
-tracer = spawn(fn -> DiagTracer.loop() end)
-Process.register(tracer, :diag_tracer)
-:erlang.trace(:all, true, [:call, :timestamp, {:tracer, tracer}])
-ms = [{:_, [], [{:message, {:caller}}]}]
-:erlang.trace_pattern({:application, :set_env, 4}, ms, [:global])
-:erlang.trace_pattern({:application, :unset_env, 3}, ms, [:global])
 # SPDX-FileCopyrightText: 2026 ash_judgments contributors <https://github.com/lukegalea/ash_judgments>
 #
 # SPDX-License-Identifier: MIT
