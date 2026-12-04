@@ -111,6 +111,23 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 - `AshJudgments.Banding.AutomatedShare`: a generic action implementation for the calibration-run
   resource that reports, per family and week, the live bandings admitted, sent to review and
   omitted. `AshJudgments.A2ui.Calibration` renders it as a report when given `:share_action`.
+- `AshJudgments.A2ui.Facts` takes `:lineage`, a resource of lineage rows: each fact row then selects its fact, and
+  the selected fact's lineage is listed under the table ("Where this fact came from"), one row per step of an
+  `AshProvenance.Explanation` of its value and one per typed gap. The moduledoc gives the rows' contract
+  (`fact_id`, `kind`, `what`, `summary`, `plan`, `by`, `at`, `from`).
+- `AshJudgments.Explain.fact/3` names more of the chain:
+  - the instrument that answered each observation, as a `:was_associated_with` step (the model the runtime
+    reported, its digest's first eight hex characters, the runtime and the profile), or a `:not_recorded` gap
+    when the observation records no instrument;
+  - an observation that cites no atoms, as a `:not_recorded` gap ("no evidence recorded") where it gave no
+    step before;
+  - the document hash and parser version an observation records, in its step's summary;
+  - with the new optional `:certification` link, whether the banding's band table is certified: a
+    `:was_attributed_to` step, a `:not_recorded` gap when none is recorded, or an `:unreadable` gap. A caller
+    that does not pass the link gets no certification hop.
+
+  A host that asserted the exact steps of an explanation sees one more step per observation (its instrument),
+  and a gap for an observation that cites no atoms.
 
 ## [0.3.3] (2026-10-31)
 

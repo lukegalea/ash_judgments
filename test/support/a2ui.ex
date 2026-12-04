@@ -31,3 +31,11 @@ defmodule AshJudgments.Test.A2ui.FactsUI do
   @moduledoc false
   use AshJudgments.A2ui.Facts, resource: AshJudgments.Test.Fact
 end
+
+defmodule AshJudgments.Test.A2ui.FactsLineageUI do
+  @moduledoc false
+  use AshJudgments.A2ui.Facts,
+    resource: AshJudgments.Test.Fact,
+    surface_id: "judgment_facts_lineage",
+    lineage: AshJudgments.Test.FactLineage
+end

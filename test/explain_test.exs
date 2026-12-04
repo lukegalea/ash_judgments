@@ -65,7 +65,12 @@ defmodule AshJudgments.ExplainTest do
       question_hash: String.duplicate("cd", 32),
       answer_kind: :choice,
       mode: :live,
-      atom_ids: i.atoms
+      atom_ids: i.atoms,
+      model_spec_requested: "typesafe:test-model",
+      model_version: "test-model-1.0.0",
+      model_digest: "sha256:" <> String.duplicate("ef", 32),
+      runtime_version: "runtime-0.9",
+      profile: "test_local"
     }
 
     base = %{
@@ -97,14 +102,15 @@ defmodule AshJudgments.ExplainTest do
                :was_generated_by,
                :used,
                :was_derived_from,
+               :was_associated_with,
                :was_derived_from,
                :was_derived_from
              ]
 
       assert e.gaps == []
-      assert e.bounds == %{max_depth: 3, max_steps: 200, depth: 3, step_count: 5, cut?: false}
+      assert e.bounds == %{max_depth: 3, max_steps: 200, depth: 3, step_count: 6, cut?: false}
 
-      [generated, used, observed | atoms] = e.steps
+      [generated, used, observed, instrument | atoms] = e.steps
 
       assert generated.activity == "banding:" <> s.ids.banding
       assert AshProvenance.Plan.format(generated.plan) == "triage_band@3#abababab"
@@ -123,6 +129,13 @@ defmodule AshJudgments.ExplainTest do
 
       assert AshProvenance.Plan.format(observed.plan) == "triage_urgency@2#cdcdcdcd"
 
+      assert instrument.activity == "judgment_observation:" <> s.ids.observation
+      assert instrument.agent_label == "test-model-1.0.0"
+      assert instrument.execution_context == :live
+
+      assert instrument.summary ==
+               "answered by test-model-1.0.0, digest efefefef, runtime runtime-0.9, profile test_local"
+
       assert Enum.map(atoms, & &1.antecedent.id) == s.ids.atoms
       assert Enum.all?(atoms, &(&1.entity == observed.antecedent))
     end
@@ -139,7 +152,7 @@ defmodule AshJudgments.ExplainTest do
 
       e = explain(s, atoms: atoms)
 
-      assert relations(e) == [:was_generated_by, :used, :was_derived_from]
+      assert relations(e) == [:was_generated_by, :used, :was_derived_from, :was_associated_with]
       assert [%Gap{kind: :erased}] = e.gaps
       assert e.bounds.depth == 3
     end
@@ -240,6 +253,7 @@ defmodule AshJudgments.ExplainTest do
       assert relations(e) == [
                :was_generated_by,
                :was_derived_from,
+               :was_associated_with,
                :was_derived_from,
                :was_derived_from
              ]
@@ -323,6 +337,129 @@ defmodule AshJudgments.ExplainTest do
       e = explain(put_in(s, [:links, :observations], %{s.ids.observation => readable}))
 
       assert gap_kinds(e) == [:not_recorded]
+    end
+  end
+
+  describe "the band table's certification" do
+    defp certification(changes \\ %{}) do
+      Map.merge(
+        %{
+          id: Ash.UUID.generate(),
+          status: :certified,
+          family: "triage",
+          certified_at: ~U[2026-09-15 00:00:00Z]
+        },
+        changes
+      )
+    end
+
+    test "a certification is attributed to a person, with the band table's plan" do
+      cert = certification()
+      e = explain(put_in(scenario(), [:links, :certification], cert))
+
+      assert [%Step{} = step] = Enum.filter(e.steps, &(&1.relation == :was_attributed_to))
+      assert step.entity.type == "band_table_certification"
+      assert step.entity.id == cert.id
+      assert step.agent_label == "a person"
+      assert AshProvenance.Plan.format(step.plan) == "triage_band@3#abababab"
+      assert step.at == cert.certified_at
+      assert step.summary == "band table certified for the triage family"
+      assert e.gaps == []
+    end
+
+    test "a revoked certification says so" do
+      e =
+        explain(put_in(scenario(), [:links, :certification], certification(%{status: :revoked})))
+
+      assert Enum.any?(
+               e.steps,
+               &(&1.summary == "band table certification revoked for the triage family")
+             )
+    end
+
+    test "none recorded is a :not_recorded gap naming the table" do
+      e = explain(put_in(scenario(), [:links, :certification], nil))
+
+      assert [%Gap{kind: :not_recorded, summary: summary}] = e.gaps
+      assert summary == "no certification is recorded for band table triage_band version 3"
+    end
+
+    test "an unreadable certification is an :unreadable gap with nothing else" do
+      e = explain(put_in(scenario(), [:links, :certification], :unreadable))
+
+      assert e.gaps == [Gap.new!(kind: :unreadable, of: e.subject)]
+    end
+
+    test "no :certification key means no certification hop" do
+      e = explain(scenario())
+
+      refute :was_attributed_to in relations(e)
+      assert e.gaps == []
+    end
+  end
+
+  describe "the instrument and the evidence of an observation" do
+    defp with_observation(changes) do
+      s = scenario()
+      update_in(s, [:links, :observations, Access.at(0)], &Map.merge(&1, changes))
+    end
+
+    defp observation_address(s),
+      do: Address.new!(base: @base, type: "judgment_observation", id: s.ids.observation)
+
+    test "an observation that records no instrument is a :not_recorded gap of the observation" do
+      s =
+        with_observation(%{model_version: nil, model_spec_requested: nil, model_digest: nil})
+
+      e = explain(s)
+
+      refute :was_associated_with in relations(e)
+
+      assert [%Gap{kind: :not_recorded} = gap] = e.gaps
+      assert gap.of == observation_address(s)
+      assert gap.summary == "no instrument is recorded for this judgment"
+    end
+
+    test "a requested model with no reported version says the version was not recorded" do
+      e = explain(with_observation(%{model_version: nil, runtime_version: nil}))
+
+      assert [instrument] = Enum.filter(e.steps, &(&1.relation == :was_associated_with))
+      assert instrument.agent_label == "typesafe:test-model"
+
+      assert instrument.summary ==
+               "requested typesafe:test-model; the answering version was not recorded, " <>
+                 "digest efefefef, profile test_local"
+    end
+
+    test "a behavioural digest is labelled as one" do
+      e = explain(with_observation(%{model_digest_kind: :behavioural}))
+
+      assert Enum.any?(e.steps, &(&1.summary =~ "behavioural digest efefefef"))
+    end
+
+    test "an observation that cites no atoms is a :not_recorded gap: no evidence recorded" do
+      for atom_ids <- [[], nil] do
+        s = with_observation(%{atom_ids: atom_ids})
+        e = explain(s)
+
+        assert relations(e) == [:was_generated_by, :used, :was_derived_from, :was_associated_with]
+        assert [%Gap{kind: :not_recorded} = gap] = e.gaps
+        assert gap.of == observation_address(s)
+        assert gap.summary == "no evidence recorded: the judgment cites no atoms"
+      end
+    end
+
+    test "the document and parser it records are named in its step" do
+      e =
+        explain(
+          with_observation(%{
+            document_hash: "sha256:" <> String.duplicate("12", 32),
+            parser_version: "docling-2"
+          })
+        )
+
+      assert Enum.at(e.steps, 2).summary ==
+               "choice answer to triage_urgency over document 12121212 (parser docling-2)"
     end
   end
 
