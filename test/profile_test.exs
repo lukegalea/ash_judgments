@@ -584,7 +584,10 @@ defmodule AshJudgments.ProfileTest do
 
       assert mismatch.expected == @fingerprint
       assert mismatch.reported == drifted
-      assert_raise AshJudgments.Profile.DigestMismatch, fn -> AshJudgments.Profile.warm!(profile) end
+
+      assert_raise AshJudgments.Profile.DigestMismatch, fn ->
+        AshJudgments.Profile.warm!(profile)
+      end
     end
 
     test "warm/1 verifies a {:system, var} pin against the computed digest, and an unset pin fails" do

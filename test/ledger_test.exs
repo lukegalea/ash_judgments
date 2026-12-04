@@ -566,9 +566,20 @@ defmodule AshJudgments.LedgerTest do
 
       # A weights profile (here by registry name) leaves the key out, so a
       # host ledger without the column keeps working.
-      refute Map.has_key?(build.(%{question | profile: :test_local}, "sha256:aa"), :model_digest_kind)
-      refute Map.has_key?(build.(%{question | profile: hosted_profile()}, "sha256:aa"), :model_digest_kind)
-      refute Map.has_key?(build.(%{question | profile: :no_such_profile}, "sha256:aa"), :model_digest_kind)
+      refute Map.has_key?(
+               build.(%{question | profile: :test_local}, "sha256:aa"),
+               :model_digest_kind
+             )
+
+      refute Map.has_key?(
+               build.(%{question | profile: hosted_profile()}, "sha256:aa"),
+               :model_digest_kind
+             )
+
+      refute Map.has_key?(
+               build.(%{question | profile: :no_such_profile}, "sha256:aa"),
+               :model_digest_kind
+             )
     end
 
     test "a judge call through a profile with a computed source records the digest and its kind" do

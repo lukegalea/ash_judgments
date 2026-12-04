@@ -119,8 +119,7 @@ defmodule AshJudgments.Profile.Digest do
     end
   rescue
     exception ->
-      {:error,
-       listing_error(profile, "(computed by #{inspect(module)})", {:raised, exception})}
+      {:error, listing_error(profile, "(computed by #{inspect(module)})", {:raised, exception})}
   end
 
   @doc """
