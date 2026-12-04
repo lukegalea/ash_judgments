@@ -26,6 +26,16 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ### Changes:
 
+- A profile can take its digest from a computed source (#49): `digest_source: {module, opts}` names
+  a host module implementing the new `AshJudgments.Profile.DigestSource` behaviour, for a model whose
+  runtime reports no digest (a hosted API, identified by a fingerprint of its answers).
+  `Profile.Digest.fetch/1`, and so `Profile.warm/1`, call it in place of the listing endpoint and verify
+  its result against `digest` as before. A source error, a raise or a malformed result is
+  `DigestUnavailable`. `Profile.Digest.kind/1` says `:weights` or `:behavioural`. The ledger fragment
+  gains a nullable `model_digest_kind` attribute (accepted by `:record`, in `record_hash` only when
+  set): the recorder writes `:behavioural` for a profile with a source and leaves it out otherwise, so
+  rows of other profiles are unchanged. A host ledger built on the fragment needs a migration for the
+  nullable column.
 - The generated `judge_<name>_signals` action no longer builds its judge action's name as an atom at
   runtime: the registry transformer hands it the name it generated the action with. The transformer's own
   compile-time action names carry the Iron Law 10 compile-time marker (AST-193).

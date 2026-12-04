@@ -33,6 +33,8 @@ defmodule AshJudgments.Ledger.Record do
 
   require Logger
 
+  alias AshJudgments.Profile
+  alias AshJudgments.Profile.Digest
   alias AshJudgments.Registry.Canonical
 
   @failed_event [:ash_judgments, :record, :failed]
@@ -138,7 +140,31 @@ defmodule AshJudgments.Ledger.Record do
       valid_until: refs[:valid_until]
     }
     |> Map.merge(lineage(refs))
+    |> Map.merge(digest_kind(question.profile, key_inputs[:model_digest]))
   end
+
+  # A behavioural digest (one the profile's digest source computed) is
+  # marked on the row; a weights digest is not, so its row is exactly the
+  # row it was before the field existed. Only a marked row passes the key,
+  # so a host ledger without the column keeps working for profiles without
+  # a source.
+  defp digest_kind(_profile, nil), do: %{}
+
+  defp digest_kind(%Profile{} = profile, _digest) do
+    case Digest.kind(profile) do
+      :behavioural -> %{model_digest_kind: :behavioural}
+      :weights -> %{}
+    end
+  end
+
+  defp digest_kind(name, digest) when is_atom(name) or is_binary(name) do
+    case Profile.fetch(name) do
+      {:ok, profile} -> digest_kind(profile, digest)
+      {:error, _not_found} -> %{}
+    end
+  end
+
+  defp digest_kind(_resolver, _digest), do: %{}
 
   @lineage_keys [:run_id, :step_id, :tool_call_id, :invocation_id, :release_manifest]
 

@@ -149,6 +149,13 @@ defmodule AshJudgments.Ledger.Fragment do
         "What the runtime reported as answered (nil allowed; pinned families get it at banding)."
 
     attribute :model_digest, :string, public?: true
+
+    attribute :model_digest_kind, :atom,
+      public?: true,
+      constraints: [one_of: [:behavioural]],
+      description:
+        "`:behavioural` when model_digest was computed by the profile's digest source (a fingerprint of the model's answers, for a runtime that reports no digest). nil when it is the weights digest the runtime reports or the profile pins, as on every row before this field existed. Part of record_hash only when set."
+
     attribute :runtime_version, :string, public?: true
     attribute :profile, :string, allow_nil?: false, public?: true
 
@@ -247,6 +254,7 @@ defmodule AshJudgments.Ledger.Fragment do
         :model_spec_requested,
         :model_version,
         :model_digest,
+        :model_digest_kind,
         :runtime_version,
         :profile,
         :residency,
@@ -427,6 +435,7 @@ defmodule AshJudgments.Ledger.Changes.DeriveRecord do
           wire_question_hash: Ash.Changeset.get_attribute(changeset, :wire_question_hash),
           model_version: Ash.Changeset.get_attribute(changeset, :model_version),
           model_digest: Ash.Changeset.get_attribute(changeset, :model_digest),
+          model_digest_kind: Ash.Changeset.get_attribute(changeset, :model_digest_kind),
           runtime_version: Ash.Changeset.get_attribute(changeset, :runtime_version),
           profile: Ash.Changeset.get_attribute(changeset, :profile),
           residency: Ash.Changeset.get_attribute(changeset, :residency),
