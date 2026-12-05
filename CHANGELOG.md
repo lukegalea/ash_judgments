@@ -12,6 +12,16 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ## [Unreleased]
 
+### Features:
+
+- `AshJudgments.Acceptance.Ledger`: an `ash_acceptance` ledger over the host's judgment ledger resource
+  (issue #56). An acceptance judge configured with
+  `ledger: {AshJudgments.Acceptance.Ledger, resource: MyApp.Judgment, tenant: ..., actor: ...}` records each
+  decision (`answer_kind: :choice`) and verdict (`:evidence`) through the resource's `:record` create, beside
+  the package's other observations, instead of in a ledger of its own. Optional, like
+  `AshJudgments.Acceptance`: it compiles only when the host has `ash_acceptance`. Nothing changes for a host
+  that does not configure it.
+
 ### Breaking Changes:
 
 - `AshJudgments.Facts.ScalarJson`, the type of a fact's `value` and a banding row's `fact_value`, is
