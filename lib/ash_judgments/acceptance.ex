@@ -23,7 +23,7 @@ if Code.ensure_loaded?(AshAcceptance.Judge.Verdicter) do
           reranker: {SomeReranker, []},
           decider: {AshJudgments.Acceptance, profile: :typed_decisions},
           verdicter: {AshJudgments.Acceptance, profile: :typed_decisions},
-          ledger: {MyApp.Acceptance.Ledger, []}
+          ledger: {AshJudgments.Acceptance.Ledger, resource: MyApp.SystemOne.Judgment}
 
     ## What each stage asks
 
@@ -43,7 +43,11 @@ if Code.ensure_loaded?(AshAcceptance.Judge.Verdicter) do
     `ash_acceptance` writes every decision and verdict to its own ledger before it
     uses it, so this module records nothing itself (record, don't recompute: the
     acceptance ledger is the record of these calls). Admission is the acceptance
-    band table's, never this module's.
+    band table's, never this module's. `AshJudgments.Acceptance.Ledger` is that
+    ledger over the host's judgment ledger resource, so the judge's entries land
+    beside this package's other observations:
+
+        ledger: {AshJudgments.Acceptance.Ledger, resource: MyApp.SystemOne.Judgment}
 
     ## Options
 
