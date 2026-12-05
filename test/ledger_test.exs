@@ -414,6 +414,20 @@ defmodule AshJudgments.LedgerTest do
     end
   end
 
+  defp judge_follow_up(arguments, context) do
+    Application.put_env(:ash_judgments, :ledger, AshJudgments.Test.Judgment)
+    put_test_env(%{"JUDGE_BASE_URL" => "http://127.0.0.1:11435", "JUDGE_API_KEY" => "local"})
+
+    AshJudgments.Test.Note
+    |> Ash.ActionInput.for_action(
+      :judge_notes_follow_up,
+      Map.put(arguments, "input", %{"text" => "synthetic lineage text", "patient_id" => "P-1"})
+    )
+    |> Ash.run_action(
+      context: Map.put(context, :judgments, %{req_llm: AshJudgments.Test.FakeReqLLM})
+    )
+  end
+
   describe "agent-run lineage" do
     @lineage %{
       run_id: "run-7",
@@ -491,6 +505,42 @@ defmodule AshJudgments.LedgerTest do
       |> Ash.run_action!(context: %{judgments: %{req_llm: AshJudgments.Test.FakeReqLLM}})
 
       assert [%{invocation_id: "inv-42"}] = Ash.read!(AshJudgments.Test.Judgment)
+    end
+
+    # AST-198: an agent calling a judge action as a tool runs it with its invocation in the
+    # action context (`ash_agent`); the row records the run, the step, the tool call and the
+    # invocation from there, and a model-chosen `invocation_id` argument does not override it.
+    test "an agent's call records the lineage its ash_agent context names" do
+      judge_follow_up(
+        %{"invocation_id" => "model-chosen"},
+        %{ash_agent: %{invocation_id: "inv-7", invocation_key: "run:run-7:2:call_3"}}
+      )
+
+      assert [judgment] = Ash.read!(AshJudgments.Test.Judgment)
+
+      assert %{run_id: "run-7", step_id: "2", tool_call_id: "call_3", invocation_id: "inv-7"} =
+               judgment
+    end
+
+    test "a call with neither an ash_agent context nor the argument records no lineage" do
+      judge_follow_up(%{}, %{})
+
+      assert [judgment] = Ash.read!(AshJudgments.Test.Judgment)
+      assert {judgment.run_id, judgment.step_id, judgment.tool_call_id} == {nil, nil, nil}
+      assert is_nil(judgment.invocation_id)
+    end
+
+    test "a malformed ash_agent context fails the action before the model is called" do
+      assert {:error, error} =
+               judge_follow_up(%{}, %{
+                 ash_agent: %{invocation_id: "inv-7", invocation_key: "run:x"}
+               })
+
+      assert %AshJudgments.Lineage.InvalidContext{field: :invocation_key} =
+               error |> Ash.Error.to_error_class() |> Map.fetch!(:errors) |> hd()
+
+      refute_received {:judge_call, _, _, _}
+      assert [] = Ash.read!(AshJudgments.Test.Judgment)
     end
   end
 

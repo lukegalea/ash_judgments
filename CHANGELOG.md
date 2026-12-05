@@ -44,6 +44,18 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ### Changes:
 
+- The generated judge actions (`judge_<name>`, `judge_<name>_matrix`, `judge_<name>_signals`) take
+  agent-run lineage from the action context (AST-198). When ash_agent runs one as an agent's tool, it
+  puts the invocation under `context.ash_agent`; the ledger row now records its `invocation_id` and,
+  for a run's tool-call key (`run:<run id>:<step seq>:<tool call id>`), the `run_id`, `step_id` and
+  `tool_call_id`, where it recorded only an `invocation_id` argument before. The context comes first,
+  then the argument (which a model chooses when an agent calls the action, so it no longer overrides
+  the context), then what the host put in `context[:judgments]`. A malformed `ash_agent` context fails
+  the action with `AshJudgments.Lineage.InvalidContext` before the model is called; with no context and
+  no argument nothing is recorded. The new `AshJudgments.Lineage` is the one reader:
+  `from_context/1` for a host's own action that records judgments, `take/1` for lineage that comes back
+  string-keyed (a job's args), `keys/0`. `AshJudgments.Registry.Judge.with_invocation/2` is replaced by
+  `with_lineage/1`, which returns `{:ok, ctx}` or the error.
 - A profile can take its digest from a computed source (#49): `digest_source: {module, opts}` names
   a host module implementing the new `AshJudgments.Profile.DigestSource` behaviour, for a model whose
   runtime reports no digest (a hosted API, identified by a fingerprint of its answers).

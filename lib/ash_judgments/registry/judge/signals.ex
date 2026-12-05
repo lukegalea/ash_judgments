@@ -58,19 +58,15 @@ defmodule AshJudgments.Registry.Judge.Signals do
       |> Map.replace!(:tenant, input.tenant)
       |> Map.replace!(:context, input.context)
 
-    case AshJudgments.Registry.Judge.judge_and_record(
-           question,
-           judge_input,
-           AshJudgments.Registry.Judge.with_invocation(input.context, input),
-           context,
-           opts
-         ) do
-      {:ok, answer, judgment_ids} ->
-        judgment_id = List.first(judgment_ids)
-        {:ok, Bpmn.signal_map(question_key, question, answer, judgment_id)}
+    with {:ok, ctx} <- AshJudgments.Registry.Judge.with_lineage(input) do
+      case AshJudgments.Registry.Judge.judge_and_record(question, judge_input, ctx, context, opts) do
+        {:ok, answer, judgment_ids} ->
+          judgment_id = List.first(judgment_ids)
+          {:ok, Bpmn.signal_map(question_key, question, answer, judgment_id)}
 
-      {:error, error, _partial} ->
-        {:error, error}
+        {:error, error, _partial} ->
+          {:error, error}
+      end
     end
   end
 end

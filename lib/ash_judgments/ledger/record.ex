@@ -166,15 +166,14 @@ defmodule AshJudgments.Ledger.Record do
 
   defp digest_kind(_resolver, _digest), do: %{}
 
-  @lineage_keys [:run_id, :step_id, :tool_call_id, :invocation_id, :release_manifest]
-
   # Agent-run lineage from the judge context's `judgments` map, as strings.
   # Only present keys are passed, so a host ledger without the lineage
   # columns keeps working.
   defp lineage(refs) do
-    for key <- @lineage_keys, value = refs[key], not is_nil(value), into: %{} do
-      {key, to_string(value)}
-    end
+    refs
+    |> Map.take(AshJudgments.Lineage.keys())
+    |> Map.reject(fn {_key, value} -> is_nil(value) end)
+    |> Map.new(fn {key, value} -> {key, to_string(value)} end)
   end
 
   defp subject(refs, key) when is_map(refs) do
