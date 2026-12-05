@@ -18,6 +18,9 @@ defmodule AshJudgments.Registry.Judge do
     :: map`), never the raw action input — the PII-minimisation seam.
     Without a projection, upstream's default applies (the action
     arguments);
+  - the **lineage** (`AshJudgments.Lineage`) is read from the `:ash_agent`
+    action context when an agent's call runs the action, else from the
+    optional `invocation_id` argument;
   - a **`req_llm` override** is honoured from
     `context[:judgments][:req_llm]` — how the contract tests capture the
     wire without a model;
@@ -54,24 +57,26 @@ defmodule AshJudgments.Registry.Judge do
   def run(input, opts, context) do
     # The action context as a plain map (`input.context`) — the
     # Implementation.Context struct has no Access behaviour.
-    ctx = with_invocation(input.context, input)
-
-    case judge_and_record(question_for(input.resource, opts), input, ctx, context, opts) do
-      {:ok, answer, _judgment_ids} -> {:ok, answer}
-      {:error, error, _partial} -> {:error, error}
+    with {:ok, ctx} <- with_lineage(input) do
+      case judge_and_record(question_for(input.resource, opts), input, ctx, context, opts) do
+        {:ok, answer, _judgment_ids} -> {:ok, answer}
+        {:error, error, _partial} -> {:error, error}
+      end
     end
   end
 
   @doc """
-  The action context with the action's optional `invocation_id` argument recorded under
-  `judgments.invocation_id`, where the ledger reads its lineage. An argument that is absent
-  leaves the context untouched, so a key a host already put in the context still wins.
+  The action context with the lineage the ledger records, under `judgments`
+  (`AshJudgments.Lineage.judge_context/2`): the `:ash_agent` context first, then the
+  action's optional `invocation_id` argument, then what the host put there.
   """
-  def with_invocation(ctx, input) do
-    case Ash.ActionInput.get_argument(input, :invocation_id) do
-      nil -> ctx
-      key -> Map.update(ctx, :judgments, %{invocation_id: key}, &Map.put(&1, :invocation_id, key))
-    end
+  @spec with_lineage(Ash.ActionInput.t()) ::
+          {:ok, map()} | {:error, AshJudgments.Lineage.InvalidContext.t()}
+  def with_lineage(input) do
+    AshJudgments.Lineage.judge_context(
+      input.context,
+      Ash.ActionInput.get_argument(input, :invocation_id)
+    )
   end
 
   @doc """
