@@ -24,6 +24,12 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ### Breaking Changes:
 
+- `AshJudgments.Explain.fact/3` no longer names an observation's `document_hash` and `parser_version`
+  in its step's summary ("over document 12121212 (parser docling-2)"). That was a stand-in until
+  the evidence hop could say where the atoms came from; `AshEvidence.Explanation.provenance/3`, passed
+  as `:atoms`, now walks from each atom to the parse run that cut it and the document version that run
+  read (lukegalea/ash_evidence#18). The summary is the answer kind and the question.
+
 - `AshJudgments.Facts.ScalarJson`, the type of a fact's `value` and a banding row's `fact_value`, is
   stored in a `jsonb` column (issue #42). It stored the canonical JSON text in a `text` column, and a
   filter literal was not encoded, so `AshRules.Evaluator.Set.membership/4` never found a string-valued

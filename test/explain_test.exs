@@ -449,7 +449,7 @@ defmodule AshJudgments.ExplainTest do
       end
     end
 
-    test "the document and parser it records are named in its step" do
+    test "the document and parser it records are left to the atoms hop, not copied into its step" do
       e =
         explain(
           with_observation(%{
@@ -458,8 +458,9 @@ defmodule AshJudgments.ExplainTest do
           })
         )
 
-      assert Enum.at(e.steps, 2).summary ==
-               "choice answer to triage_urgency over document 12121212 (parser docling-2)"
+      assert Enum.at(e.steps, 2).summary == "choice answer to triage_urgency"
+      refute inspect(e) =~ "12121212"
+      refute inspect(e) =~ "docling-2"
     end
   end
 

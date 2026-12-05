@@ -47,8 +47,9 @@ defmodule AshJudgments.Explain do
       eight hex characters, the runtime version and the profile in its summary. An observation that records none of
       `model_version`, `model_spec_requested` and `model_digest` is a `:not_recorded` gap: no instrument is recorded.
     * **The evidence** it cites: the `:atoms` hop for its `atom_ids`. An observation that cites no atoms is a
-      `:not_recorded` gap: no evidence is recorded. The document hash and parser version it records, when it does, are
-      named in its step's summary.
+      `:not_recorded` gap: no evidence is recorded. Where the atoms came from (the parse run and the document version
+      it read) is the `:atoms` hop's to say: `AshEvidence.Explanation.provenance/3` walks there. The observation's own
+      `document_hash` and `parser_version` are not copied into its summary.
 
   Both gaps are `of` the observation's address.
 
@@ -404,8 +405,7 @@ defmodule AshJudgments.Explain do
         granularity: :record,
         summary:
           clip(
-            "#{Map.get(observation, :answer_kind)} answer to #{Map.get(observation, :question_id)}" <>
-              document(observation)
+            "#{Map.get(observation, :answer_kind)} answer to #{Map.get(observation, :question_id)}"
           )
       )
 
@@ -413,15 +413,6 @@ defmodule AshJudgments.Explain do
     {evidence_steps, evidence_gaps} = evidence(address, observation, ctx)
 
     {[step | instrument_steps] ++ evidence_steps, instrument_gaps ++ evidence_gaps}
-  end
-
-  defp document(observation) do
-    case {hash8(Map.get(observation, :document_hash)), Map.get(observation, :parser_version)} do
-      {nil, nil} -> ""
-      {nil, parser} -> " (parser #{parser})"
-      {hash, nil} -> " over document #{hash}"
-      {hash, parser} -> " over document #{hash} (parser #{parser})"
-    end
   end
 
   # The instrument that answered: the model the runtime reported, or the one requested when it reported none.
