@@ -23,6 +23,14 @@ defmodule AshJudgments.MixProject do
       start_permanent: Mix.env() == :prod,
       elixirc_paths: elixirc_paths(Mix.env()),
       deps: deps(),
+      # ash pinned at 3.39.2: ash 3.40.0's persisted action_inputs lookup
+      # (`Ash.Resource.Info.action_inputs/2`) refuses fragment-backed
+      # resources — compiling this repo's fragment of
+      # AshCompliance.Resources.RuleSetRevision fails with "`...` is not a
+      # Spark DSL module". Waiving the medium advisory EEF-CVE-2026-141127
+      # (GHSA-c5mm-c94g-vcg5) following the ash_enterprise waiver precedent
+      # for the same failure.
+      hex: [ignore_advisories: ["EEF-CVE-2026-141127"]],
       aliases: aliases(),
       package: package(),
       source_url: "https://github.com/lukegalea/ash_judgments",
