@@ -2,7 +2,7 @@
 #
 # SPDX-FileCopyrightText: 2026 ash_judgments contributors <https://github.com/lukegalea/ash_judgments>
 #
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: LicenseRef-Individual-Use-1.0
 #
 # Compile this package the way a host with none of its optional
 # dependencies does (issue #6): a throwaway Mix project that depends on

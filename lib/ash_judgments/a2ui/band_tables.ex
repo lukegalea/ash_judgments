@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 ash_judgments contributors <https://github.com/lukegalea/ash_judgments>
 #
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: LicenseRef-Individual-Use-1.0
 defmodule AshJudgments.A2ui.BandTables do
   @moduledoc """
   The band-table proposals surface: calibration runs whose trigger

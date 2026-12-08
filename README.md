@@ -339,5 +339,13 @@ back to `unknown` and the human lane — how they worked before this package exi
 
 ## Licence
 
-MIT — see [LICENSE](LICENSES/MIT.txt). REUSE-compliant from day one: every source file
-carries its SPDX header, everything else is annotated in [REUSE.toml](REUSE.toml).
+ash_judgments is source-available under the [Individual Use Licence 1.0](LICENSE). It is not open source.
+
+- Anyone may read the source.
+- An individual, acting for themselves, may use and modify it for personal study, evaluation, education or research.
+- Any use by or for an organisation, including government and public bodies, needs a written licence. Ask at luke@ideaforge.org.
+- Software that depends on ash_judgments (ash_enterprise does) is covered too.
+
+Versions released before 2026-12-03 remain under the MIT licence they were released with.
+
+The repository is REUSE-compliant: every source file carries its SPDX header, and everything else is annotated in [REUSE.toml](REUSE.toml).
