@@ -133,6 +133,18 @@ defmodule AshJudgments.Calibration.Fragment do
       description:
         "The pre-registered pass bar and kill criteria, as declared (ADR 0047 point 7)."
 
+    ## The split discipline (ADR 0041/0047) — optional, additive.
+
+    attribute :split_manifest, :map,
+      public?: true,
+      description:
+        "Schema v2 manifest from Calibration.Splits.partition_eval_pairs/2, describing the four-way split the run's calibration data was carved from: %{\"disjoint\" => bool, \"calibration_split_hash\" => ..., \"optimise_split_hash\" => ..., \"test_split_hash\" => ..., \"audit_split_hash\" => ..., \"counts\" => %{...}}. nil for a legacy unsplit run; a run recorded without one verifies exactly as before."
+
+    attribute :optimise_split_hash, :string,
+      public?: true,
+      description:
+        "The optimise split's digest (Calibration.Splits.split_digest/1) when the run declares one; nil otherwise. Calibration.verify/3 refuses a run whose optimise hash collides with its calibration split or its eval_set_hash."
+
     attribute :finished_at, :utc_datetime_usec, public?: true
   end
 
@@ -187,6 +199,8 @@ defmodule AshJudgments.Calibration.Fragment do
         :result,
         :proposed_band_table,
         :pass_bar,
+        :split_manifest,
+        :optimise_split_hash,
         :finished_at
       ]
 

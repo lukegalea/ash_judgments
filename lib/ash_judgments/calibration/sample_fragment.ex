@@ -56,6 +56,18 @@ defmodule AshJudgments.Calibration.SampleFragment do
     attribute :gold_label_digest, :string,
       public?: true,
       description: "Digest of the gold label alone — provable without carrying the label."
+
+    ## The split discipline (ADR 0041/0047) — optional, additive.
+
+    attribute :split_manifest, :map,
+      public?: true,
+      description:
+        "Schema v2 manifest from Calibration.Splits.partition_eval_pairs/2 when the pair's document declares a split: %{\"disjoint\" => bool, \"calibration_split_hash\" => ..., \"optimise_split_hash\" => ..., \"test_split_hash\" => ..., \"audit_split_hash\" => ..., \"counts\" => %{...}}. nil for a legacy unsplit pair."
+
+    attribute :optimise_split_hash, :string,
+      public?: true,
+      description:
+        "The optimise split's digest (Calibration.Splits.split_digest/1) when the pair's document declares one; nil otherwise."
   end
 
   identities do

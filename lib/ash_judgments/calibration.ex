@@ -57,7 +57,7 @@ defmodule AshJudgments.Calibration do
 
   @moduledoc since: "0.1.0"
 
-  alias AshJudgments.Calibration.{FamilyConfig, RiskControl}
+  alias AshJudgments.Calibration.{FamilyConfig, RiskControl, Splits}
 
   @band_tag_prefix "judgments:family:"
 
@@ -498,7 +498,12 @@ defmodule AshJudgments.Calibration do
     `max_admitted_yes_risk` at its upper confidence bound
     (`:admitted_yes_risk`), read from the run's recorded counts as
     `propose_band_table/3` reads them. A run recorded without the counts
-    is refused (`reason: :counts_missing`).
+    is refused (`reason: :counts_missing`);
+  - the split discipline (ADR 0041/0047, `Calibration.Splits`): a run
+    whose split manifest says non-disjoint, or whose `optimise_split_hash`
+    collides with its calibration split or its `eval_set_hash`, is refused
+    (`finding: :optimise_split_not_disjoint`). A run recorded without
+    split metadata verifies exactly as before.
 
   Arguments: the definition ref (`%{family:, model_digest:,
   runtime_version:, region:}`), the certification row (or nil), the
@@ -516,7 +521,8 @@ defmodule AshJudgments.Calibration do
         region_finding(definition, run),
         eval_set_finding(definition, run),
         age_finding(definition, run, config),
-        run_thresholds_finding(run, config)
+        run_thresholds_finding(run, config),
+        Splits.findings(run, certification)
       ]
       |> List.flatten()
 
