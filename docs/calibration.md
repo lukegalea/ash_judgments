@@ -188,3 +188,49 @@ nothing; a missing seam is an honest refusal, never a fabrication.
 Statistical basis: the Feb 2026 Sci Reports clinical-triage paper and
 arXiv 2605.20956 (conformal risk control, prevalence-shift risk) — the
 eval-sets design's §4 sources.
+
+## The split discipline (eval-set schema v2)
+
+ADR 0041/0047: everything a learner may touch (`optimise`), everything a
+calibration claim is earned on (`calibration`), everything held back
+(`test`), and everything drawn for random audit (`audit`) are disjoint by
+construction, and the disjointness travels with the artifacts.
+`Calibration.Splits` is the machinery; it is additive — hosts that never
+split see nothing.
+
+An eval-set document (the pairs a host's `calibration_input` seam returns)
+may declare schema v2: an optional per-pair `"split"` in
+`~w(optimise calibration test audit)` and an optional document-level
+`"optimise_ids"`. A host partitions the document's raw pairs through
+`Calibration.Splits.partition_eval_pairs/2` before they calibrate
+anything. The refusals:
+
+- `:mixed_split_annotations` — some pairs annotated, some not;
+- `{:invalid_split, value}` — an annotation outside the four splits;
+- `{:split_overlap, ids}` — an id in both `optimise` and `calibration`;
+- `:optimise_calibration_hash_collision` — a document-level
+  `optimise_split_hash` equal to the calibration split's digest;
+- `:empty_calibration_split` — split annotations with an empty
+  calibration split.
+
+A partitioned document yields the calibration pairs plus the schema v2
+manifest (`{"disjoint": bool, "calibration_split_hash": ...,
+"optimise_split_hash": ..., "test_split_hash": ..., "audit_split_hash":
+..., "counts": {...}}`), which the run's `Calibration.Fragment` row
+records in its `split_manifest` — hashed into the row's `record_hash`
+with the rest of the inputs, so the disjointness is pinned by the same
+digest that pins the run. A document with no split annotations and no
+optimise markers passes through unchanged, with no manifest.
+
+`Calibration.verify/3` folds the publication-time check in
+(`Calibration.Splits.verify_calibration_run/2`): a run whose manifest
+says non-disjoint, or whose `optimise_split_hash` collides with its
+calibration split or its `eval_set_hash`, is refused with
+`finding: :optimise_split_not_disjoint` beside the verifier's other
+findings.
+
+`Calibration.Splits.assign_split/2` is the deterministic, salted SHA-256
+draw over cumulative weights (defaults 25/50/25) for hosts that carve a
+split out of a live accumulation; `:audit` is never drawn — audit
+membership comes only from audit sampling. `split_digest/1` is the
+stable digest over a set of ids; `verify_disjoint/2` refuses an overlap.
