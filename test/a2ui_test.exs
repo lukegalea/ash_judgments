@@ -70,6 +70,17 @@ defmodule AshJudgments.A2uiTest do
       end
     end
 
+    test "a certification's Revoke says the danger tone, and asks nothing first" do
+      [%{"createSurface" => %{"components" => components}} | _] =
+        AshA2ui.Info.build_surface(A2ui.CertificationsUI)
+
+      assert %{"component" => "Button"} =
+               button = Enum.find(components, &(&1["id"] == "row_action_revoke_button"))
+
+      assert button["@metadata"] == %{"extensions" => %{"ash_a2ui" => %{"tone" => "danger"}}}
+      refute Enum.any?(components, &(&1["id"] =~ "confirm"))
+    end
+
     test "the verdicts surface shows a row's subject, wording, text and lean to the actor" do
       put_table("1", %{"threshold" => "0.77"}, nil)
 

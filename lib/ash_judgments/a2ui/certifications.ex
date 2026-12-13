@@ -6,7 +6,9 @@ defmodule AshJudgments.A2ui.Certifications do
   The certifications surface: the band tables people have certified, per
   family, with the definition and version they certified and who did.
   **Revoke** withdraws one: the family then has no certified table, and
-  the verifier refuses its publication until a new run is certified.
+  the verifier refuses its publication until a new run is certified. Its
+  button has the danger tone (`tone :danger`, `ash_a2ui` at `01ee0690` or
+  later). The tone asks nothing: the action runs when it is pressed.
 
   ## Contract
 
@@ -72,6 +74,7 @@ defmodule AshJudgments.A2ui.Certifications do
 
         action unquote(revoke_action) do
           label "Revoke"
+          tone :danger
           visible_when status: :certified
         end
 
