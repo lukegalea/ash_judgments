@@ -15,8 +15,7 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 ### Features:
 
 - The certifications surface (`AshJudgments.A2ui.Certifications`) draws **Revoke** in the danger tone (#67). The
-  surface now needs `ash_a2ui` at `01ee0690` or later, which has `tone`. With an earlier one a host's surface module
-  does not compile. The tone asks nothing: the action runs when the button is pressed, as before.
+  tone asks nothing: the action runs when the button is pressed, as before.
 
 - `AshJudgments.Calibration.Splits`: the four-way split discipline (ADR 0041/0047). Eval-set schema v2 — an optional per-pair `"split"` in `~w(optimise calibration test audit)` and an optional document-level `"optimise_ids"` — partitioned by `partition_eval_pairs/2` before anything calibrates, with the refusals `:mixed_split_annotations`, `{:invalid_split, value}`, `{:split_overlap, ids}`, `:optimise_calibration_hash_collision` and `:empty_calibration_split`; legacy unsplit documents pass through untouched. The partition yields the schema v2 manifest (`disjoint`, per-split hashes, counts) for `Calibration.Fragment`'s and `Calibration.SampleFragment`'s new optional `split_manifest` and `optimise_split_hash` columns — a recorded manifest is hashed into the run's `record_hash` with the other inputs. `Calibration.verify/3` folds in `Splits.verify_calibration_run/2`: a run whose manifest says non-disjoint, or whose `optimise_split_hash` collides with its calibration split or its `eval_set_hash`, is refused with `finding: :optimise_split_not_disjoint`. `assign_split/2` is the deterministic salted draw (never `:audit`); `split_digest/1` and `verify_disjoint/2` support hosts carving splits from a live accumulation. A host that never splits sees nothing change.
 
@@ -29,6 +28,9 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
   that does not configure it.
 
 ### Breaking Changes:
+
+- `AshJudgments.A2ui.Certifications` requires an `ash_a2ui` that has `tone` (lukegalea/ash_a2ui 01ee0690 or later).
+  With an earlier one a host's module that uses it does not compile.
 
 - `AshJudgments.Explain.fact/3` no longer names an observation's `document_hash` and `parser_version`
   in its step's summary ("over document 12121212 (parser docling-2)"). That was a stand-in until
