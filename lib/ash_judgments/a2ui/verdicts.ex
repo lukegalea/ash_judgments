@@ -60,6 +60,10 @@ defmodule AshJudgments.A2ui.Verdicts do
     recorded. Without it the rows show no text, and the lean says the
     threshold is not known.
 
+  Beside the list, the detail card says "Choose a judgment to see it here."
+  while no row is chosen, where an ash_a2ui that knows `no_record_text`
+  (admin catalog 3.85) draws it; an older one draws the card as before.
+
   The surface shows the fragment's `:question_text`, `:subject`,
   `:judged_excerpt`, `:lean`, `:question`, `:family` and `:banded_at`,
   and `:judged_text` in the detail. A row whose question was reworded
@@ -74,6 +78,9 @@ defmodule AshJudgments.A2ui.Verdicts do
     title = Keyword.get(opts, :title, "Verdicts")
     read_action = Keyword.get(opts, :read_action, :awaiting_verdict)
     verdict_action = Keyword.get(opts, :verdict_action, :record_verdict)
+
+    no_record_text =
+      AshJudgments.A2ui.no_record_text_options("Choose a judgment to see it here.")
 
     quote do
       use AshA2ui.Standalone
@@ -125,6 +132,7 @@ defmodule AshJudgments.A2ui.Verdicts do
 
         component :detail, :judgment_detail do
           context :judgment
+          unquote_splicing(no_record_text)
           fields [:question_text, :subject, :lean, :judged_text]
         end
 

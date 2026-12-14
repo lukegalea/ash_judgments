@@ -14,6 +14,12 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ### Features:
 
+- The verdicts surface (`AshJudgments.A2ui.Verdicts`) says "Choose a judgment to see it here." in its detail card while no
+  row is chosen, where the card drew every label with a dash. It uses the `no_record_text` option of ash_a2ui's `:detail`
+  component (admin catalog 3.85). With an earlier `ash_a2ui` the option is left out and the surface is drawn as before
+  (`AshJudgments.A2ui.no_record_text?/0`), so a host needs to do nothing; the basic catalog is unchanged. The locked
+  `ash_a2ui` moves to a commit that has the option.
+
 - The certifications surface (`AshJudgments.A2ui.Certifications`) draws **Revoke** in the danger tone (#67). The
   tone asks nothing: the action runs when the button is pressed, as before.
 
