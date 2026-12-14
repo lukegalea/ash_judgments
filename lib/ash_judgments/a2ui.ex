@@ -44,4 +44,23 @@ defmodule AshJudgments.A2ui do
 
   @doc false
   def option!(opts, key, default), do: Keyword.get(opts, key, default)
+
+  @doc """
+  Whether the installed `ash_a2ui` knows the `no_record_text` option of a
+  detail component (admin catalog 3.85). Without it the option is left out
+  of a surface, and its detail card is drawn as before.
+  """
+  @spec no_record_text?() :: boolean()
+  def no_record_text? do
+    Code.ensure_loaded?(AshA2ui.Component) and
+      Map.has_key?(struct(AshA2ui.Component), :no_record_text)
+  end
+
+  @doc false
+  # The `no_record_text` line of a `:detail` component, to splice into its
+  # block, or nothing where ash_a2ui does not know the option.
+  @spec no_record_text_options(String.t(), boolean()) :: [Macro.t()]
+  def no_record_text_options(text, supported? \\ no_record_text?())
+  def no_record_text_options(text, true), do: [quote(do: no_record_text(unquote(text)))]
+  def no_record_text_options(_text, false), do: []
 end

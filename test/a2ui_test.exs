@@ -53,6 +53,75 @@ defmodule AshJudgments.A2uiTest do
     :ok
   end
 
+  describe "the detail card says what it is for while no judgment is chosen" do
+    @no_record_text "Choose a judgment to see it here."
+
+    defp components(messages) do
+      Enum.flat_map(messages, &(get_in(&1, ["createSurface", "components"]) || []))
+    end
+
+    defp card?(%{"id" => "detail_judgment_detail" <> _}), do: true
+    defp card?(_), do: false
+
+    defp card_fields(components),
+      do:
+        components
+        |> Enum.filter(&String.contains?(&1["id"], "_field_"))
+        |> Enum.sort_by(& &1["id"])
+
+    test "the option is declared only where ash_a2ui knows it" do
+      assert AshJudgments.A2ui.no_record_text_options(@no_record_text, false) == []
+
+      assert [{:no_record_text, _, [@no_record_text]}] =
+               AshJudgments.A2ui.no_record_text_options(@no_record_text, true)
+    end
+
+    test "the installed ash_a2ui decides" do
+      assert AshJudgments.A2ui.no_record_text?() ==
+               Map.has_key?(struct(AshA2ui.Component), :no_record_text)
+    end
+
+    test "the basic catalog draws the card as before" do
+      messages = AshA2ui.Info.build_surface(A2ui.VerdictsUI, catalog: :basic)
+      refute inspect(messages, limit: :infinity) =~ @no_record_text
+    end
+
+    test "the surface carries the text and nothing else in it changed" do
+      opts = [catalog: :admin_v1]
+      messages = AshA2ui.Info.build_surface(A2ui.VerdictsUI, opts)
+
+      if AshJudgments.A2ui.no_record_text?() do
+        view = AshA2ui.ResolvedView.resolve(A2ui.VerdictsUI, opts)
+
+        assert [%{context: :judgment, component: %{no_record_text: @no_record_text}}] =
+                 view.details
+
+        plain = %{
+          view
+          | details: Enum.map(view.details, &put_in(&1.component.no_record_text, nil))
+        }
+
+        assert inspect(messages, limit: :infinity) =~ @no_record_text
+        assert Enum.any?(components(messages), &(&1["component"] == "chosenRecord"))
+
+        without = AshA2ui.Encoder.encode_surface(plain, [], opts)
+        refute Enum.any?(components(without), &(&1["component"] == "chosenRecord"))
+        refute inspect(without, limit: :infinity) =~ @no_record_text
+
+        # Only the card that was given the text differs: the same components stand around it
+        # and its fields are the same ones.
+        {card, rest} = Enum.split_with(components(messages), &card?/1)
+        {plain_card, plain_rest} = Enum.split_with(components(without), &card?/1)
+        assert rest == plain_rest
+        assert card_fields(card) == card_fields(plain_card)
+        assert card_fields(card) != []
+      else
+        refute inspect(messages, limit: :infinity) =~ @no_record_text
+        refute Enum.any?(components(messages), &(&1["component"] == "chosenRecord"))
+      end
+    end
+  end
+
   describe "the surfaces" do
     test "each builds an A2UI 1.0 surface over the host's resource" do
       for ui <- [
