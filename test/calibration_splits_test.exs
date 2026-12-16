@@ -29,6 +29,50 @@ defmodule AshJudgments.Calibration.SplitsTest do
     :ok
   end
 
+  describe "audit?/3" do
+    test "draws about the declared share, the same keys every time" do
+      keys = for i <- 1..10_000, do: "candidate-#{i}"
+      drawn = Enum.filter(keys, &Splits.audit?(&1, 500, salt: "s"))
+
+      # 5% of 10,000 is 500; three standard deviations is about 65.
+      assert_in_delta length(drawn), 500, 65
+      assert drawn == Enum.filter(keys, &Splits.audit?(&1, 500, salt: "s"))
+    end
+
+    test "a key drawn at one rate is drawn at every higher rate" do
+      for i <- 1..500 do
+        key = "candidate-#{i}"
+        draw = Splits.audit_draw(key, salt: "s")
+        assert Splits.audit?(key, draw + 1, salt: "s")
+        refute Splits.audit?(key, draw, salt: "s")
+      end
+    end
+
+    test "draws nothing at 0 and everything at 10,000" do
+      refute Enum.any?(1..1_000, &Splits.audit?("k-#{&1}", 0))
+      assert Enum.all?(1..1_000, &Splits.audit?("k-#{&1}", 10_000))
+    end
+
+    test "does not follow the split draw for the same key and salt" do
+      keys = for i <- 1..4_000, do: "candidate-#{i}"
+      drawn = Enum.filter(keys, &Splits.audit?(&1, 2_500, salt: "s"))
+
+      # A quarter of every split is drawn, not one split wholesale.
+      for split <- [:optimise, :calibration, :test] do
+        in_split = Enum.filter(keys, &(Splits.assign_split(&1, salt: "s") == split))
+        share = Enum.count(in_split, &(&1 in drawn)) / length(in_split)
+        assert_in_delta share, 0.25, 0.06
+      end
+    end
+
+    test "refuses a rate outside 0..10,000 and a blank key" do
+      assert_raise ArgumentError, fn -> Splits.audit?("k", 10_001) end
+      assert_raise ArgumentError, fn -> Splits.audit?("k", -1) end
+      assert_raise ArgumentError, fn -> Splits.audit?("k", 0.02) end
+      assert_raise ArgumentError, fn -> Splits.audit_draw("") end
+    end
+  end
+
   describe "assign_split/2" do
     test "is deterministic and honours the weights" do
       draws =
