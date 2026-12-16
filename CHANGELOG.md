@@ -14,6 +14,10 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ### Features:
 
+- `AshJudgments.Calibration.Splits.audit?/3` and `audit_draw/2`: the random audit's draw (ADR 0041). A key is drawn
+  when its salted draw, an integer from 0 to 9,999, is below the rate per 10,000. The draw depends only on the key and
+  the salt, so a retried job draws the same keys, and it is independent of `assign_split/2`'s draw for the same key.
+
 - The verdicts surface (`AshJudgments.A2ui.Verdicts`) says "Choose a judgment to see it here." in its detail card while no
   row is chosen, where the card drew every label with a dash. It uses the `no_record_text` option of ash_a2ui's `:detail`
   component (admin catalog 3.85). With an earlier `ash_a2ui` the option is left out and the surface is drawn as before

@@ -15,7 +15,7 @@ defmodule AshJudgments.Calibration.Splits do
     * `assign_split/2` — a deterministic, salted draw over cumulative
       weights, for hosts that carve a split out of a live accumulation.
       `:audit` is never drawn: audit membership comes only from audit
-      sampling.
+      sampling, `audit?/3`.
     * `partition_eval_pairs/2` — an eval-set document's pairs are
       partitioned before they calibrate anything. Legacy documents (no
       split annotations, no optimise markers) pass through untouched;
@@ -106,6 +106,50 @@ defmodule AshJudgments.Calibration.Splits do
   end
 
   defp salted(key, salt), do: :crypto.hash(:sha256, salt <> ":" <> key)
+
+  @doc """
+  Whether `key` is drawn into the random audit at `per_10_000` (`200` draws
+  2%). The draw is `audit_draw/2`: deterministic per key and salt, so a
+  retried job draws the same keys, and independent of `assign_split/2`'s draw
+  for the same key and salt. It depends on nothing about the case but its key,
+  so what it draws is a uniform sample of what it is offered.
+
+  Raises `ArgumentError` for a rate outside `0..10_000`.
+  """
+  @doc since: "0.3.4"
+  @spec audit?(String.t(), 0..10_000, keyword()) :: boolean()
+  def audit?(key, per_10_000, opts \\ [])
+
+  def audit?(key, per_10_000, opts)
+      when is_integer(per_10_000) and per_10_000 >= 0 and per_10_000 <= 10_000 do
+    audit_draw(key, opts) < per_10_000
+  end
+
+  def audit?(_key, per_10_000, _opts),
+    do: raise(ArgumentError, "an audit rate is 0..10000 per 10,000, got #{inspect(per_10_000)}")
+
+  @doc """
+  The audit draw for `key`: an integer in `0..9999` from a salted SHA-256
+  (option `:salt`, default `"default"`). `audit?/3` draws a key when this is
+  below the rate, so a host that records the draw can show why a key was or
+  was not drawn at any rate.
+
+  Raises `ArgumentError` for a blank key.
+  """
+  @doc since: "0.3.4"
+  @spec audit_draw(String.t(), keyword()) :: 0..9999
+  def audit_draw(key, opts \\ [])
+
+  def audit_draw(key, opts) when is_binary(key) and key != "" do
+    salt = Keyword.get(opts, :salt, "default")
+
+    :crypto.hash(:sha256, salted(key, salt <> ":audit"))
+    |> :binary.decode_unsigned()
+    |> rem(10_000)
+  end
+
+  def audit_draw(key, _opts),
+    do: raise(ArgumentError, "audit key must be a non-empty string, got #{inspect(key)}")
 
   @doc """
   A stable digest over a set of ids: `"sha256:" <> hex` of the sorted unique
