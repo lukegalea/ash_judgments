@@ -104,6 +104,44 @@ defmodule AshJudgments.AcceptanceLedgerTest do
     assert verdict.state_ref["reason"] =~ "supports"
   end
 
+  test "a certified band table admits the instruments' answer, and the rows record it" do
+    {:ok, judge} =
+      AshAcceptance.Judge.load(
+        embedder: {AshJudgments.AcceptanceStubEmbedder, []},
+        reranker: {AshJudgments.AcceptanceStubEmbedder, []},
+        decider: {Acceptance, profile: :test_local, req_llm: @fake, concurrency: 1},
+        verdicter: {Acceptance, profile: :test_local, req_llm: @fake},
+        ledger: {Ledger, resource: Judgment},
+        band_table: %AshAcceptance.Bands{
+          version: "SYNTHETIC-bt-1",
+          certified_by: "SYNTHETIC qa lead"
+        }
+      )
+
+    {:ok, judge} = AshAcceptance.Judge.ready(judge)
+
+    run =
+      AshAcceptance.AgentRun.new!(%{
+        "id" => "r2",
+        "agent" => "builder",
+        "status" => "completed",
+        "answer" => "README: export section"
+      })
+
+    criterion = %{"id" => "DOC-2/AC-1", "version" => 1, "wording" => "The export is documented."}
+
+    assert {:ok, %{"verdict" => "met", "judged" => [%{"band" => "admitted"}]}} =
+             AshAcceptance.AgentRun.Judged.verdict(judge, criterion, [run])
+
+    verdict =
+      Judgment
+      |> Ash.Query.filter(subject_id == "DOC-2/AC-1" and answer_kind == :evidence)
+      |> Ash.read_one!(authorize?: false)
+
+    assert verdict.state_ref["band"] == "admitted"
+    assert verdict.state_ref["band_table_version"] == "SYNTHETIC-bt-1"
+  end
+
   test "a create the ledger refuses is an error, never :ok" do
     {:ok, conf} = Ledger.configure(resource: Judgment)
 
