@@ -195,7 +195,7 @@ defmodule Mix.Tasks.AshJudgments.Calibrate do
 
   defp load_input(family, source) do
     seam =
-      Application.get_env(:ash_judgments, :calibration_input) ||
+      ScopedEnv.get_env(:ash_judgments, :calibration_input) ||
         Mix.raise("""
         ash_judgments.calibrate cannot load labelled pairs: configure the
         input seam and re-run. The package never sees a model or an eval
@@ -220,7 +220,7 @@ defmodule Mix.Tasks.AshJudgments.Calibrate do
   end
 
   defp store! do
-    Application.get_env(:ash_judgments, :calibration_store) ||
+    ScopedEnv.get_env(:ash_judgments, :calibration_store) ||
       Mix.raise("""
       ash_judgments.calibrate cannot record: configure the host's
       §8.1 store (a resource instantiating AshJudgments.Calibration.Fragment):

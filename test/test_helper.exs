@@ -58,6 +58,7 @@ db_tests? =
     false
   end
 
+ScopedEnv.Test.start!()
 ExUnit.start()
 
 # `:instrument_contract` runs only under `mix test --only instrument_contract`

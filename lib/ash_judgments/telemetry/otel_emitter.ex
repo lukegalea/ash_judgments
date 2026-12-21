@@ -59,7 +59,7 @@ defmodule AshJudgments.Telemetry.OtelEmitter do
   defp sdk? do
     # Sourced from env (default the real module): a runtime value keeps
     # the compiler from narrowing ensure_loaded? on hosts without the SDK.
-    sdk = Application.get_env(:ash_judgments, :otel_module, :opentelemetry)
+    sdk = ScopedEnv.get_env(:ash_judgments, :otel_module, :opentelemetry)
 
     Code.ensure_loaded?(sdk) and function_exported?(sdk, :start_span, 3)
   end
@@ -91,7 +91,7 @@ defmodule AshJudgments.Telemetry.OtelEmitter do
     _ -> :ok
   end
 
-  defp sdk, do: Application.get_env(:ash_judgments, :otel_module, :opentelemetry)
+  defp sdk, do: ScopedEnv.get_env(:ash_judgments, :otel_module, :opentelemetry)
 
   defp ensure_table do
     if :ets.whereis(@span_table) == :undefined do

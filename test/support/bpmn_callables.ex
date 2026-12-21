@@ -39,7 +39,7 @@ defmodule AshJudgments.Test.BpmnCallables do
         # the same way a host wires its automation principal ([L]4).
         ctx =
           input.context
-          |> Map.put(:judgments, Application.get_env(:ash_judgments, :test_judgments_ctx, %{}))
+          |> Map.put(:judgments, ScopedEnv.get_env(:ash_judgments, :test_judgments_ctx, %{}))
 
         AshJudgments.Test.Note
         |> Ash.ActionInput.for_action(:judge_notes_follow_up_signals, %{

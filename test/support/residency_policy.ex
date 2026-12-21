@@ -16,7 +16,7 @@ defmodule AshJudgments.Test.ResidencyPolicy do
   @impl AshJudgments.ResidencyPolicy
   def allow?(_tenant, residency, _family) do
     :ash_judgments
-    |> Application.get_env(:test_residency_decisions, %{})
+    |> ScopedEnv.get_env(:test_residency_decisions, %{})
     |> Map.get(residency, residency == :in_cluster)
   end
 end

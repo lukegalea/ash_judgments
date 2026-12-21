@@ -567,7 +567,7 @@ defmodule AshJudgments.Registry.Judge do
     end
   end
 
-  defp resolve_digest({:system, var}), do: System.get_env(var)
+  defp resolve_digest({:system, var}), do: ScopedEnv.os_env(var)
   defp resolve_digest(digest) when is_binary(digest), do: digest
   defp resolve_digest(_), do: nil
 
@@ -619,7 +619,7 @@ defmodule AshJudgments.Registry.Judge do
   end
 
   defp ledger_resource do
-    Application.get_env(:ash_judgments, :ledger)
+    ScopedEnv.get_env(:ash_judgments, :ledger)
   end
 
   defp region do

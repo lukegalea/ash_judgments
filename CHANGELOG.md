@@ -14,6 +14,8 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ### Features:
 
+- Configuration is read through `ScopedEnv` ([scoped_env](https://github.com/lukegalea/scoped_env)): app env through `ScopedEnv.get_env/3` and the `{:system, var}` OS reads through `ScopedEnv.os_env/2`. Outside a test build these are `Application.get_env/3` and `System.get_env/2`. A host whose test build sets `config :scoped_env, process_overrides?: true` can set `:families`, `:ledger`, `:facts`, `:region`, `:profiles` or any other key, or an OS variable a profile names, for one test with `ScopedEnv.Test`, so that test can run async.
+
 - `AshJudgments.Calibration.Splits.audit?/3` and `audit_draw/2`: the random audit's draw (ADR 0041). A key is drawn
   when its salted draw, an integer from 0 to 9,999, is below the rate per 10,000. The draw depends only on the key and
   the salt, so a retried job draws the same keys, and it is independent of `assign_split/2`'s draw for the same key.

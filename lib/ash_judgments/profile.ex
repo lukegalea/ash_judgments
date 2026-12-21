@@ -289,7 +289,7 @@ defmodule AshJudgments.Profile do
   @spec registry() :: [t()]
   def registry do
     :ash_judgments
-    |> Application.get_env(:profiles, [])
+    |> ScopedEnv.get_env(:profiles, [])
     |> Enum.map(&new!/1)
   end
 
@@ -501,7 +501,7 @@ defmodule AshJudgments.Profile do
   defp missing_digest?(%__MODULE__{digest: digest}) when is_binary(digest), do: digest == ""
 
   defp check_region(profile) do
-    case Application.get_env(:ash_judgments, :region) do
+    case ScopedEnv.get_env(:ash_judgments, :region) do
       nil ->
         {:error, MissingRegion.exception([])}
 
@@ -532,7 +532,7 @@ defmodule AshJudgments.Profile do
 
   defp check_residency(profile, family, context) do
     policy =
-      Application.get_env(:ash_judgments, :residency_policy, AshJudgments.ResidencyPolicy.Default)
+      ScopedEnv.get_env(:ash_judgments, :residency_policy, AshJudgments.ResidencyPolicy.Default)
 
     tenant = context[:tenant]
 
@@ -546,7 +546,7 @@ defmodule AshJudgments.Profile do
         residency: profile.residency,
         family: family,
         tenant: tenant,
-        region: Application.get_env(:ash_judgments, :region),
+        region: ScopedEnv.get_env(:ash_judgments, :region),
         refusal: :policy_denied
       })
 
@@ -612,7 +612,7 @@ defmodule AshJudgments.Profile do
   # a configured map with no entry for this model is a loud failure, never
   # a silent fallback to the profile's own base_url.
   defp base_url(profile) do
-    case Application.get_env(:ash_judgments, :model_routes, %{}) do
+    case ScopedEnv.get_env(:ash_judgments, :model_routes, %{}) do
       routes when routes == %{} or is_nil(routes) ->
         resolve_optional_ref(profile.base_url, profile)
 
@@ -628,14 +628,14 @@ defmodule AshJudgments.Profile do
   # silent empty string (ReqLLM refuses an empty API key deep inside the
   # request instead).
   defp resolve_ref!({:system, var}, profile) do
-    case System.get_env(var) do
+    case ScopedEnv.os_env(var) do
       unset when unset in [nil, ""] -> raise MissingEnv, var: var, profile_name: profile.name
       value -> value
     end
   end
 
   defp resolve_ref!({:system, var, default}, _profile) do
-    case System.get_env(var) do
+    case ScopedEnv.os_env(var) do
       unset when unset in [nil, ""] -> default
       value -> value
     end

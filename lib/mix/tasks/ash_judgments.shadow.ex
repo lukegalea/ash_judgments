@@ -61,7 +61,7 @@ defmodule Mix.Tasks.AshJudgments.Shadow do
     limit = opts[:limit] || 100
 
     ledger =
-      Application.get_env(:ash_judgments, :ledger) ||
+      ScopedEnv.get_env(:ash_judgments, :ledger) ||
         Mix.raise("ash_judgments.shadow requires config :ash_judgments, :ledger")
 
     candidates =
@@ -92,8 +92,8 @@ defmodule Mix.Tasks.AshJudgments.Shadow do
   end
 
   defp run_shadow(candidates, candidate) do
-    resolver = Application.get_env(:ash_judgments, :state_resolver)
-    runner = Application.get_env(:ash_judgments, :shadow_runner)
+    resolver = ScopedEnv.get_env(:ash_judgments, :state_resolver)
+    runner = ScopedEnv.get_env(:ash_judgments, :shadow_runner)
 
     missing =
       [

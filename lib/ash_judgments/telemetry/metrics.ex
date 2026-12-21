@@ -41,7 +41,7 @@ defmodule AshJudgments.Telemetry.Metrics do
     # Sourced from env (default the real module): a runtime value keeps
     # the compiler from narrowing ensure_loaded? on hosts without the
     # optional dep, and lets a host rename the module if it must.
-    metrics = Application.get_env(:ash_judgments, :telemetry_metrics_module, Telemetry.Metrics)
+    metrics = ScopedEnv.get_env(:ash_judgments, :telemetry_metrics_module, Telemetry.Metrics)
 
     if Code.ensure_loaded?(metrics) do
       definitions!()

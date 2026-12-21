@@ -82,4 +82,8 @@ config :ash_bpmn,
   ]
 
 config :ash, :validate_domain_resource_inclusion?, false
+# A test changes an :ash_judgments setting for its own process tree with
+# `ScopedEnv.Test.put_env/3`, not `Application.put_env/3`, and can then run async.
+config :scoped_env, process_overrides?: true
+
 config :logger, level: :warning

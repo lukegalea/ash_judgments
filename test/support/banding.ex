@@ -87,7 +87,7 @@ defmodule AshJudgments.Test.ReviewSource do
   def band_table(banding, _opts) do
     version = banding.band_table["definition_version"]
 
-    case Application.get_env(:ash_judgments, :test_band_tables, %{}) do
+    case ScopedEnv.get_env(:ash_judgments, :test_band_tables, %{}) do
       %{^version => xml} -> {:ok, xml}
       _ -> :error
     end

@@ -150,7 +150,7 @@ defmodule AshJudgments.LedgerTest do
     end
 
     test "a record without a configured region fails (AC-7)" do
-      Application.delete_env(:ash_judgments, :region)
+      ScopedEnv.Test.delete_env(:ash_judgments, :region)
 
       # The bare config validation:
       assert_raise ArgumentError, ~r/no stack region configured/, fn ->
@@ -302,7 +302,7 @@ defmodule AshJudgments.LedgerTest do
 
   describe "the record postures (AC-2/AC-3)" do
     defp judge_with_ledger(ledger, action, resource, input_args) do
-      Application.put_env(:ash_judgments, :region, :ca)
+      ScopedEnv.Test.put_env(:ash_judgments, :region, :ca)
       Application.put_env(:ash_judgments, :ledger, ledger)
       put_test_env(%{"JUDGE_BASE_URL" => "http://127.0.0.1:11435", "JUDGE_API_KEY" => "local"})
 
