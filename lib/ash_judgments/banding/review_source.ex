@@ -49,5 +49,5 @@ defmodule AshJudgments.Banding.ReviewSource do
 
   @doc "The configured review source, or nil."
   @spec configured() :: module() | nil
-  def configured, do: Application.get_env(:ash_judgments, :review_source)
+  def configured, do: ScopedEnv.get_env(:ash_judgments, :review_source)
 end

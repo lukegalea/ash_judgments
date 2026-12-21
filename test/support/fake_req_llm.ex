@@ -29,7 +29,7 @@ defmodule AshJudgments.Test.FakeReqLLM do
       :score -> canned_score()
       :choice -> canned_choice()
       :extraction -> canned_extraction(question)
-      _kind -> %{"probability" => Application.get_env(:ash_judgments, :test_probability, 0.9)}
+      _kind -> %{"probability" => ScopedEnv.get_env(:ash_judgments, :test_probability, 0.9)}
     end
   end
 

@@ -230,7 +230,7 @@ defmodule AshJudgments.Cache do
   def resolve_mode(context_judgments) do
     explicit = context_judgments[:mode]
     process = Logger.metadata()[:judgments_mode]
-    configured = Application.get_env(:ash_judgments, :mode, :live)
+    configured = ScopedEnv.get_env(:ash_judgments, :mode, :live)
 
     [explicit, normalize_mode(process), normalize_mode(configured), :live]
     |> Enum.find(&valid_mode?/1)

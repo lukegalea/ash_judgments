@@ -284,7 +284,7 @@ defmodule AshJudgments.Telemetry do
 
   defp sdk_available? do
     # The same env-sourced check the default emitter applies per call.
-    sdk = Application.get_env(:ash_judgments, :otel_module, :opentelemetry)
+    sdk = ScopedEnv.get_env(:ash_judgments, :otel_module, :opentelemetry)
     Code.ensure_loaded?(sdk) and function_exported?(sdk, :start_span, 3)
   end
 

@@ -51,7 +51,7 @@ defmodule AshJudgments.Ledger.Record do
   @spec record(AshJudgments.Registry.Question.t(), term(), map(), map(), map()) ::
           {:ok, Ash.Resource.record() | nil} | {:error, term()}
   def record(question, answer, judge_context, timing, context) do
-    case Application.get_env(:ash_judgments, :ledger) do
+    case ScopedEnv.get_env(:ash_judgments, :ledger) do
       nil when question.record == :must ->
         {:error,
          ArgumentError.exception(

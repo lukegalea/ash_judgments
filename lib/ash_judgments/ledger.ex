@@ -78,7 +78,7 @@ defmodule AshJudgments.Ledger do
   """
   @spec region() :: {:ok, atom()} | {:error, :missing_region}
   def region do
-    case Application.get_env(:ash_judgments, @region_config_key) do
+    case ScopedEnv.get_env(:ash_judgments, @region_config_key) do
       nil -> {:error, :missing_region}
       region when is_atom(region) -> {:ok, region}
     end
@@ -109,7 +109,7 @@ defmodule AshJudgments.Ledger do
   """
   @spec resource() :: module() | nil
   def resource do
-    Application.get_env(:ash_judgments, :ledger)
+    ScopedEnv.get_env(:ash_judgments, :ledger)
   end
 
   @doc """

@@ -174,7 +174,7 @@ defmodule AshJudgments.Facts.Replay do
   end
 
   defp facts_resource(opts) do
-    opts[:resource] || Application.get_env(:ash_judgments, :facts) ||
+    opts[:resource] || ScopedEnv.get_env(:ash_judgments, :facts) ||
       raise ArgumentError,
             "no facts resource configured; set config :ash_judgments, :facts or pass :resource"
   end

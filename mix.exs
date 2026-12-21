@@ -71,6 +71,12 @@ defmodule AshJudgments.MixProject do
       # transitively on ash.
       {:jason, "~> 1.4"},
 
+      # Every configuration read (app env and the `{:system, var}` OS env reads)
+      # goes through ScopedEnv, which is `Application.get_env/3` and
+      # `System.get_env/2` unless the host's test build turns on per-test
+      # overrides. Not on Hex, so pinned to a tag.
+      {:scoped_env, github: "lukegalea/scoped_env", tag: "v0.1.0"},
+
       # The plain-data contract the explanation functions return.
       {:ash_provenance, github: "lukegalea/ash_provenance"},
 

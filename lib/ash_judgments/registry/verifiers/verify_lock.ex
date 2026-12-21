@@ -61,7 +61,7 @@ defmodule AshJudgments.Registry.Verifiers.VerifyLock do
 
   @doc false
   @spec lock_path() :: String.t()
-  def lock_path, do: Application.get_env(:ash_judgments, :lock_path, "priv/judgments/lock.json")
+  def lock_path, do: ScopedEnv.get_env(:ash_judgments, :lock_path, "priv/judgments/lock.json")
 
   @doc false
   @spec read_lock(String.t()) :: :no_lock | {:error, term()} | {:ok, map()}

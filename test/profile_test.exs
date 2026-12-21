@@ -3,10 +3,9 @@
 # SPDX-License-Identifier: LicenseRef-Individual-Use-1.0
 
 defmodule AshJudgments.ProfileTest do
-  # The tests below mutate node-global Application env (profiles, region,
-  # routes, policy) and one starts an inets httpd; not concurrent with
-  # anything.
-  use ExUnit.Case, async: false
+  # Profiles, region, routes, policy and OS variables are set per test through
+  # `ScopedEnv.Test`; the inets httpd one test starts binds an ephemeral port.
+  use ExUnit.Case, async: true
 
   import AshJudgments.Profile, only: [new!: 1]
   import AshJudgments.Test.ProfileHelpers
@@ -171,7 +170,7 @@ defmodule AshJudgments.ProfileTest do
     setup :configure_stack
 
     test "an unconfigured stack region is a loud failure (law 10)" do
-      Application.put_env(:ash_judgments, :region, nil)
+      ScopedEnv.Test.put_env(:ash_judgments, :region, nil)
 
       profile = local_profile()
 
@@ -180,7 +179,7 @@ defmodule AshJudgments.ProfileTest do
     end
 
     test "a profile pinned to another region is refused, naming both" do
-      Application.put_env(:ash_judgments, :region, :us)
+      ScopedEnv.Test.put_env(:ash_judgments, :region, :us)
 
       profile = local_profile(region: :ca)
 
@@ -192,7 +191,7 @@ defmodule AshJudgments.ProfileTest do
     end
 
     test "a region match resolves to the inline spec; transport rides req_llm_opts" do
-      Application.put_env(:ash_judgments, :region, :ca)
+      ScopedEnv.Test.put_env(:ash_judgments, :region, :ca)
       put_test_env(%{"OLLAYA_BASE_URL" => "http://127.0.0.1:11435", "OLLAYA_API_KEY" => "local"})
 
       profile = local_profile()
@@ -211,9 +210,9 @@ defmodule AshJudgments.ProfileTest do
     end
 
     test "a hosted profile resolves to the catalog string spec" do
-      Application.put_env(:ash_judgments, :region, :ca)
-      Application.put_env(:ash_judgments, :residency_policy, AshJudgments.Test.ResidencyPolicy)
-      Application.put_env(:ash_judgments, :test_residency_decisions, %{sub_processor: true})
+      ScopedEnv.Test.put_env(:ash_judgments, :region, :ca)
+      ScopedEnv.Test.put_env(:ash_judgments, :residency_policy, AshJudgments.Test.ResidencyPolicy)
+      ScopedEnv.Test.put_env(:ash_judgments, :test_residency_decisions, %{sub_processor: true})
 
       put_test_env(%{"TYPESAFE_API_KEY" => "k"})
 
@@ -225,9 +224,9 @@ defmodule AshJudgments.ProfileTest do
     setup :configure_stack
 
     test "a denied sub_processor profile returns {:error, %ResidencyDenied{}} and no call is made (AC-2)" do
-      Application.put_env(:ash_judgments, :region, :ca)
-      Application.put_env(:ash_judgments, :residency_policy, AshJudgments.Test.ResidencyPolicy)
-      Application.put_env(:ash_judgments, :test_residency_decisions, %{sub_processor: false})
+      ScopedEnv.Test.put_env(:ash_judgments, :region, :ca)
+      ScopedEnv.Test.put_env(:ash_judgments, :residency_policy, AshJudgments.Test.ResidencyPolicy)
+      ScopedEnv.Test.put_env(:ash_judgments, :test_residency_decisions, %{sub_processor: false})
 
       hosted = hosted_profile()
 
@@ -245,9 +244,9 @@ defmodule AshJudgments.ProfileTest do
     end
 
     test "an allowed residency resolves (the policy permits it)" do
-      Application.put_env(:ash_judgments, :region, :ca)
-      Application.put_env(:ash_judgments, :residency_policy, AshJudgments.Test.ResidencyPolicy)
-      Application.put_env(:ash_judgments, :test_residency_decisions, %{sub_processor: true})
+      ScopedEnv.Test.put_env(:ash_judgments, :region, :ca)
+      ScopedEnv.Test.put_env(:ash_judgments, :residency_policy, AshJudgments.Test.ResidencyPolicy)
+      ScopedEnv.Test.put_env(:ash_judgments, :test_residency_decisions, %{sub_processor: true})
 
       put_test_env(%{"TYPESAFE_API_KEY" => "from-env"})
 
@@ -259,8 +258,8 @@ defmodule AshJudgments.ProfileTest do
     end
 
     test "the default policy allows in_cluster and refuses sub_processor for unknown tenants" do
-      Application.put_env(:ash_judgments, :region, :ca)
-      Application.delete_env(:ash_judgments, :residency_policy)
+      ScopedEnv.Test.put_env(:ash_judgments, :region, :ca)
+      ScopedEnv.Test.delete_env(:ash_judgments, :residency_policy)
 
       put_test_env(%{"OLLAYA_BASE_URL" => "http://127.0.0.1:11435", "OLLAYA_API_KEY" => "local"})
 
@@ -275,8 +274,8 @@ defmodule AshJudgments.ProfileTest do
       # x both policy decisions x family present/absent — stronger than
       # random sampling for a 2x2x2 domain, and no new property-testing
       # dependency.
-      Application.put_env(:ash_judgments, :region, :ca)
-      Application.put_env(:ash_judgments, :residency_policy, AshJudgments.Test.ResidencyPolicy)
+      ScopedEnv.Test.put_env(:ash_judgments, :region, :ca)
+      ScopedEnv.Test.put_env(:ash_judgments, :residency_policy, AshJudgments.Test.ResidencyPolicy)
 
       put_test_env(%{"OLLAYA_BASE_URL" => "http://127.0.0.1:11435", "TYPESAFE_API_KEY" => "k"})
 
@@ -287,7 +286,7 @@ defmodule AshJudgments.ProfileTest do
             {:sub_processor, false}
           ],
           family <- [:invoice, nil] do
-        Application.put_env(:ash_judgments, :test_residency_decisions, %{
+        ScopedEnv.Test.put_env(:ash_judgments, :test_residency_decisions, %{
           in_cluster: allowed?,
           sub_processor: allowed?
         })
@@ -315,7 +314,7 @@ defmodule AshJudgments.ProfileTest do
     setup :configure_stack
 
     test "a configured route map wins over the profile's own base_url" do
-      Application.put_env(:ash_judgments, :region, :ca)
+      ScopedEnv.Test.put_env(:ash_judgments, :region, :ca)
 
       put_test_env(%{
         "OLLAYA_BASE_URL" => "http://cpu:11435",
@@ -323,7 +322,7 @@ defmodule AshJudgments.ProfileTest do
         "OLLAYA_API_KEY" => "local"
       })
 
-      Application.put_env(:ash_judgments, :model_routes, %{
+      ScopedEnv.Test.put_env(:ash_judgments, :model_routes, %{
         "winnow:e4b" => {:system, "S1_OLLAYA_GPU_BASE_URL"}
       })
 
@@ -333,10 +332,10 @@ defmodule AshJudgments.ProfileTest do
     end
 
     test "a configured route map with no entry for the model fails loud, naming the model" do
-      Application.put_env(:ash_judgments, :region, :ca)
+      ScopedEnv.Test.put_env(:ash_judgments, :region, :ca)
 
       put_test_env(%{"OLLAYA_BASE_URL" => "http://cpu:11435", "OLLAYA_API_KEY" => "local"})
-      Application.put_env(:ash_judgments, :model_routes, %{"other:model" => {:system, "X"}})
+      ScopedEnv.Test.put_env(:ash_judgments, :model_routes, %{"other:model" => {:system, "X"}})
 
       assert {:error, %AshJudgments.Profile.RouteMissing{} = error} =
                AshJudgments.Profile.model_spec(local_profile())
@@ -345,10 +344,13 @@ defmodule AshJudgments.ProfileTest do
     end
 
     test "an unset route variable fails loud, naming the variable" do
-      Application.put_env(:ash_judgments, :region, :ca)
+      ScopedEnv.Test.put_env(:ash_judgments, :region, :ca)
 
       put_test_env(%{"OLLAYA_API_KEY" => "local"})
-      Application.put_env(:ash_judgments, :model_routes, %{"winnow:e4b" => {:system, "NOT_SET"}})
+
+      ScopedEnv.Test.put_env(:ash_judgments, :model_routes, %{
+        "winnow:e4b" => {:system, "NOT_SET"}
+      })
 
       assert_raise AshJudgments.Profile.MissingEnv, ~r/NOT_SET/, fn ->
         AshJudgments.Profile.model_spec(local_profile())
@@ -392,10 +394,9 @@ defmodule AshJudgments.ProfileTest do
     setup :configure_stack
 
     test "fetch/1 reads the configured registry; unknown names error with the name" do
-      Application.put_env(:ash_judgments, :region, :ca)
-      restore_profiles!()
+      ScopedEnv.Test.put_env(:ash_judgments, :region, :ca)
 
-      Application.put_env(:ash_judgments, :profiles, [
+      ScopedEnv.Test.put_env(:ash_judgments, :profiles, [
         [
           name: :laya_local,
           model: "laya:typed-decisions",
@@ -416,12 +417,11 @@ defmodule AshJudgments.ProfileTest do
     end
 
     test "a question map resolves its profile by name and carries the family" do
-      Application.put_env(:ash_judgments, :region, :ca)
-      Application.put_env(:ash_judgments, :residency_policy, AshJudgments.Test.ResidencyPolicy)
-      Application.put_env(:ash_judgments, :test_residency_decisions, %{sub_processor: false})
-      restore_profiles!()
+      ScopedEnv.Test.put_env(:ash_judgments, :region, :ca)
+      ScopedEnv.Test.put_env(:ash_judgments, :residency_policy, AshJudgments.Test.ResidencyPolicy)
+      ScopedEnv.Test.put_env(:ash_judgments, :test_residency_decisions, %{sub_processor: false})
 
-      Application.put_env(:ash_judgments, :profiles, [
+      ScopedEnv.Test.put_env(:ash_judgments, :profiles, [
         [
           name: :hosted,
           model: "jev-1.13.0",
@@ -442,7 +442,7 @@ defmodule AshJudgments.ProfileTest do
     setup do
       # A real local HTTP server (OTP inets, no new dependency) speaking the
       # runtime's model-listing shape.
-      Application.put_env(:ash_judgments, :region, :ca)
+      ScopedEnv.Test.put_env(:ash_judgments, :region, :ca)
       put_test_env(%{"OLLAYA_API_KEY" => "local"})
 
       base =
@@ -455,8 +455,6 @@ defmodule AshJudgments.ProfileTest do
             }
           ]
         })
-
-      on_exit(fn -> Application.delete_env(:ash_judgments, :model_routes) end)
 
       %{base: base, digest: "aa11bb22cc33"}
     end
@@ -517,7 +515,7 @@ defmodule AshJudgments.ProfileTest do
     @fingerprint "fp:" <> String.duplicate("ab", 32)
 
     setup do
-      Application.put_env(:ash_judgments, :region, :ca)
+      ScopedEnv.Test.put_env(:ash_judgments, :region, :ca)
       put_test_env(%{"TYPESAFE_API_KEY" => "hosted-key"})
       :ok
     end
@@ -596,7 +594,7 @@ defmodule AshJudgments.ProfileTest do
       put_test_env(%{"PROBE_FINGERPRINT" => @fingerprint})
       assert :ok = AshJudgments.Profile.warm(profile)
 
-      System.delete_env("PROBE_FINGERPRINT")
+      ScopedEnv.Test.delete_os_env("PROBE_FINGERPRINT")
 
       assert {:error, %AshJudgments.Profile.DigestMismatch{reported: @fingerprint}} =
                AshJudgments.Profile.warm(profile)
@@ -655,19 +653,5 @@ defmodule AshJudgments.ProfileTest do
       assert_raise AshJudgments.Profile.MissingPin, fn -> AshJudgments.Profile.warm(profile) end
       refute_received {:digest_source_called, _, _}
     end
-  end
-
-  defp restore_profiles! do
-    previous = Application.get_env(:ash_judgments, :profiles)
-
-    ExUnit.Callbacks.on_exit(fn ->
-      if previous == nil do
-        Application.delete_env(:ash_judgments, :profiles)
-      else
-        Application.put_env(:ash_judgments, :profiles, previous)
-      end
-    end)
-
-    :ok
   end
 end

@@ -147,7 +147,7 @@ defmodule AshJudgments.Profile.Digest do
   @spec verify(AshJudgments.Profile.t(), String.t() | nil) ::
           :ok | {:error, DigestMismatch.t()}
   def verify(%AshJudgments.Profile{digest: {:system, var}} = profile, reported) do
-    case System.get_env(var) do
+    case ScopedEnv.os_env(var) do
       nil ->
         # A pin that cannot be read cannot be verified: loud, naming both sides.
         {:error,
@@ -217,7 +217,7 @@ defmodule AshJudgments.Profile.Digest do
   defp listing_base(profile) do
     case profile.base_url do
       {:system, var} ->
-        case System.get_env(var) do
+        case ScopedEnv.os_env(var) do
           nil -> {:error, listing_error(profile, var, :base_url_not_set)}
           base -> {:ok, String.trim_trailing(base, "/")}
         end
