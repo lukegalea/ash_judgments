@@ -10,8 +10,6 @@ defmodule AshJudgments.Test.ProfileHelpers do
   variables), through `ScopedEnv.Test`.
   """
 
-  import ExUnit.Callbacks
-
   @doc "A local, in-cluster profile. Keyword overrides merge."
   def local_profile(overrides \\ []) do
     AshJudgments.Profile.new!(
