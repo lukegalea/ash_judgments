@@ -7,11 +7,8 @@ defmodule AshJudgments.MixProject do
 
   @version "0.3.3"
   @description """
-  The System One judgment substrate for Ash: declared, typed, calibrated
-  questions over any subject resource, a provenance-carrying judgment ledger,
-  and the bridges that turn recorded judgments into DMN inputs, rule facts and
-  process signals. Transport is upstream `ash_ai` evaluate over ReqLLM — this
-  package ships no HTTP client or provider.
+  Ask a model a declared, typed question, record the answer with its provenance, and let
+  a decision table or a person decide what it counts for.
   """
 
   def project do
@@ -186,6 +183,11 @@ defmodule AshJudgments.MixProject do
         [
           "README.md",
           "usage-rules.md",
+          "docs/reference.md",
+          "docs/replay-admissions.md",
+          "docs/execution-modes.md",
+          "docs/bridge-dmn.md",
+          "docs/bridge-ash-rules.md",
           "docs/instrument-profiles.md",
           "docs/question-registry.md",
           "docs/exploration.md",

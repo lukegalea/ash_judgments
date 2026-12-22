@@ -1,0 +1,101 @@
+{
+  "status": {
+    "stage": "early",
+    "note": "0.x and git only. Source-available, not open source: see the licence below."
+  },
+  "spectrum": {
+    "rung": "judgment",
+    "note": "It records what a model observed. It never decides."
+  },
+  "links": {
+    "domain_map": "https://github.com/lukegalea/ash_enterprise/blob/main/docs/DOMAIN-MAP.md",
+    "spectrum": "https://github.com/lukegalea/ash_enterprise/blob/main/docs/manifesto/08-models-observe-declarations-decide.md#the-spectrum"
+  },
+  "works_with": [
+    {
+      "package": "ash_ai",
+      "enables": "The model call itself. This package ships no HTTP client and no provider.",
+      "evidence": "lib/ash_judgments/registry/judge.ex"
+    },
+    {
+      "package": "ash_provenance",
+      "enables": "\"Where did this fact come from?\", answered from the record.",
+      "evidence": "lib/ash_judgments/explain.ex"
+    },
+    {
+      "package": "ash_decisions",
+      "enables": "Band tables: which answers to admit, send to a person or leave out.",
+      "evidence": "lib/ash_judgments/bridge/dmn.ex"
+    },
+    {
+      "package": "ash_rules",
+      "enables": "Rules, filters and standing queries over admitted facts.",
+      "evidence": "lib/ash_judgments/bridge/rules.ex"
+    },
+    {
+      "package": "ash_bpmn",
+      "enables": "A process step that asks a question and routes on the answer.",
+      "evidence": "lib/ash_judgments/bridge/bpmn.ex"
+    },
+    {
+      "package": "ash_compliance",
+      "enables": "A recorded judgment kept as control evidence.",
+      "evidence": "lib/ash_judgments/bridge/evidence.ex"
+    },
+    {
+      "package": "ash_events",
+      "enables": "Replay from the recorded answers, never by asking the model again.",
+      "evidence": "lib/ash_judgments/facts/replay.ex"
+    },
+    {
+      "package": "ash_a2ui",
+      "enables": "Five ready screens for reviewing and certifying judgments.",
+      "evidence": "lib/ash_judgments/a2ui.ex"
+    },
+    {
+      "package": "ash_acceptance",
+      "enables": "Acceptance criteria judged by the same instruments.",
+      "evidence": "lib/ash_judgments/acceptance.ex"
+    }
+  ],
+  "surfaces": [
+    {
+      "name": "`judgments do … end`",
+      "kind": "DSL: questions declared on a resource",
+      "evidence": "lib/ash_judgments/registry/dsl.ex"
+    },
+    {
+      "name": "Ledger, verdict, fact, banding and calibration fragments",
+      "kind": "resource fragments the host builds on",
+      "evidence": "lib/ash_judgments/ledger/fragment.ex"
+    },
+    {
+      "name": "Verdicts, band tables, certifications, calibration, facts",
+      "kind": "A2UI screens",
+      "evidence": "lib/ash_judgments/a2ui.ex"
+    },
+    {
+      "name": "`mix ash_judgments.calibrate`",
+      "kind": "mix task",
+      "evidence": "lib/mix/tasks/ash_judgments.calibrate.ex"
+    },
+    {
+      "name": "`mix ash_judgments.shadow`",
+      "kind": "mix task: try a new model beside the live one",
+      "evidence": "lib/mix/tasks/ash_judgments.shadow.ex"
+    },
+    {
+      "name": "`mix ash_judgments.judgments.lock`",
+      "kind": "mix task: a changed question needs a new version",
+      "evidence": "lib/mix/tasks/ash_judgments.judgments.lock.ex"
+    }
+  ],
+  "example": "test/bridge_dmn_test.exs",
+  "limits": [
+    "It never calls a model inside a policy check, a FEEL expression, a rule or a projector.",
+    "It holds no thresholds. They live in versioned decision tables that a person certifies.",
+    "It never decides. Turning an answer into a fact is an action, done by a person or by a principal holding a grant.",
+    "It needs a model runtime that you run or choose; it does not ship one.",
+    "The older facts fragment is deprecated and goes at 1.0. New hosts use the temporal one."
+  ]
+}
