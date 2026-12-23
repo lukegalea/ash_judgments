@@ -90,6 +90,12 @@
       "evidence": "lib/mix/tasks/ash_judgments.judgments.lock.ex"
     }
   ],
+  "journeys": [
+    {
+      "title": "Read an uncertain judgment",
+      "page": "https://github.com/lukegalea/ash_enterprise/blob/main/docs/journeys/en/read_an_uncertain_judgment.md"
+    }
+  ],
   "example": "test/bridge_dmn_test.exs",
   "limits": [
     "It never calls a model inside a policy check, a FEEL expression, a rule or a projector.",

@@ -100,6 +100,8 @@ upstream.
 
 <!-- package-card:journeys:start -->
 
+- [Read an uncertain judgment](https://github.com/lukegalea/ash_enterprise/blob/main/docs/journeys/en/read_an_uncertain_judgment.md)
+
 A worked example that CI runs: [`test/bridge_dmn_test.exs`](test/bridge_dmn_test.exs).
 
 <!-- package-card:journeys:end -->
