@@ -237,6 +237,41 @@ defmodule AshJudgments.EvidenceTest do
              ]
     end
 
+    test "a declared source_enum rides the wire question, in either constraint shape" do
+      ids = ["a1", "a2"]
+
+      assert {:ok, from_map} = Evidence.to_question("x", nil, %{source_enum: ids})
+      assert {:ok, from_keyword} = Evidence.to_question("x", nil, source_enum: ids)
+
+      assert from_map.source_enum == ids
+      assert from_keyword == from_map
+      assert from_map.type == :choice
+    end
+
+    test "an undeclared or empty source_enum leaves the question the bare choice" do
+      for constraints <- [%{}, %{source_enum: []}, %{source_enum: nil}] do
+        assert {:ok, question} = Evidence.to_question("x", nil, constraints)
+        refute Map.has_key?(question, :source_enum)
+      end
+    end
+
+    test "a cited id the wire answer returns is read back, one outside the packet rejects" do
+      answer = %{
+        "choice" => "supports",
+        "probabilities" => %{"supports" => 0.9, "insufficient" => 0.1},
+        "confidence" => 0.8,
+        "source_ids" => ["a2"]
+      }
+
+      assert {:ok, %{source_ids: ["a2"]}} =
+               Evidence.from_answer(answer, %{source_enum: ["a1", "a2"]})
+
+      assert {:error, _} =
+               Evidence.from_answer(%{answer | "source_ids" => ["zzz"]}, %{
+                 source_enum: ["a1", "a2"]
+               })
+    end
+
     test "to_question keeps caller-supplied criteria (declared data wins, [L]2)" do
       criteria = %{"supports" => "the atoms entail the predicate"}
 
