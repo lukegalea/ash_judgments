@@ -42,7 +42,8 @@ defmodule AshJudgments.Evaluate.Evidence do
   - `wrong_scope:` — default `false`. `true` extends the outcome set
     (and every derived options/schema list) with `:wrong_scope`.
   - `source_enum:` — the packet's atom ids as a list of strings;
-    `source_ids` outside it reject.
+    `source_ids` outside it reject. It also rides the wire question as
+    `source_enum`, so the instrument knows what it may cite.
 
   ## Identity ([L]2)
 
@@ -115,7 +116,15 @@ defmodule AshJudgments.Evaluate.Evidence do
     # default. The wire question is a :choice (ADR 0039 — evidence is the
     # four-way Choice, specialised, not a new wire kind).
     criteria = criteria || default_criteria(constraints)
-    {:ok, %{type: :choice, instructions: instructions, criteria: criteria}}
+    question = %{type: :choice, instructions: instructions, criteria: criteria}
+
+    # The packet's atom ids ride the wire question, so the instrument is told which sources it
+    # may cite and can return `source_ids` (read back by `from_answer/2`, which rejects any id
+    # outside this list). Undeclared, the question is the bare choice.
+    case constraints[:source_enum] do
+      [_ | _] = ids -> {:ok, Map.put(question, :source_enum, ids)}
+      _none -> {:ok, question}
+    end
   end
 
   @impl AshAi.Evaluate.Answer
