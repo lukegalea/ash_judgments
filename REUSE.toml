@@ -17,6 +17,7 @@ path = [
   "REUSE.toml",
   "README.md",
   "mix.lock",
+  "package_card.json",
   "priv/judgments/*.json",
   "priv/resource_snapshots/**/*.json",
   "scripts/extra-docs.baseline",
