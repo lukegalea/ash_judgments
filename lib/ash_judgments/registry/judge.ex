@@ -50,8 +50,8 @@ defmodule AshJudgments.Registry.Judge do
   alias AshJudgments.Ledger
   alias AshJudgments.Profile
   alias AshJudgments.Registry.Canonical
-  alias AshJudgments.Registry.Judge.Companion
   alias AshJudgments.Registry.Info
+  alias AshJudgments.Registry.Judge.Companion
   alias AshJudgments.Telemetry
 
   @impl true
