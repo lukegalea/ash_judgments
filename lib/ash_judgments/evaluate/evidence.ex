@@ -42,8 +42,22 @@ defmodule AshJudgments.Evaluate.Evidence do
   - `wrong_scope:` — default `false`. `true` extends the outcome set
     (and every derived options/schema list) with `:wrong_scope`.
   - `source_enum:` — the packet's atom ids as a list of strings;
-    `source_ids` outside it reject. It also rides the wire question as
-    `source_enum`, so the instrument knows what it may cite.
+    `source_ids` outside it reject. Declaring it also makes the judge ask a
+    companion extraction in the same request (see "Citations on the wire"),
+    and the verdict's wire question carries `source_enum` as a hint.
+
+  ## Citations on the wire
+
+  A `:choice` has no `source_ids` slot. A schema-driven serve answers exactly
+  the slots a question's kind declares, so it returns no `source_ids` for a
+  choice and drops any key it does not know, such as `source_enum`. Declaring
+  `source_enum:` therefore makes `AshJudgments.Registry.Judge` ask two
+  questions in one request: this verdict, and a companion `:extraction`
+  ("which atoms does your verdict rest on"), whose `source_ids` become the
+  recorded answer's. A reply with no citation slot is an error that records
+  nothing, never an empty list. Without `source_enum:` the question is the
+  bare choice, its `source_ids` stay empty on such a serve, and an empty
+  list must not be read as "cited nothing". Matrix calls ask no companion.
 
   ## Identity ([L]2)
 

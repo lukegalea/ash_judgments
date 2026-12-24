@@ -51,6 +51,7 @@ defmodule AshJudgments.Registry.Judge do
   alias AshJudgments.Profile
   alias AshJudgments.Registry.Canonical
   alias AshJudgments.Registry.Info
+  alias AshJudgments.Registry.Judge.Companion
   alias AshJudgments.Telemetry
 
   @impl true
@@ -93,7 +94,7 @@ defmodule AshJudgments.Registry.Judge do
     state = state_for(question, input)
     state_digest = Canonical.digest(Canonical.encode(state))
 
-    wire_question = wire_question(question)
+    wire_question = wire_question(question, matrix?)
     wire_question_hash = Canonical.digest(Canonical.encode(wire_question))
 
     pinned = pinned_expectation(question)
@@ -269,7 +270,7 @@ defmodule AshJudgments.Registry.Judge do
       |> maybe_put_req_llm(req_llm_override(ctx))
 
     {latency_us, evaluate_result} =
-      :timer.tc(fn -> AshAi.Actions.Evaluate.run(input, evaluate_opts, context) end)
+      :timer.tc(fn -> evaluate(question, matrix?, input, evaluate_opts, context) end)
 
     check_pin!(question, pinned, instrument)
 
@@ -388,7 +389,9 @@ defmodule AshJudgments.Registry.Judge do
         |> maybe_put_req_llm(req_llm_override(candidate_ctx))
 
       {latency_us, evaluate_result} =
-        :timer.tc(fn -> AshAi.Actions.Evaluate.run(input, evaluate_opts, call.context) end)
+        :timer.tc(fn ->
+          evaluate(candidate_question, call.matrix?, input, evaluate_opts, call.context)
+        end)
 
       case evaluate_result do
         {:ok, shadow_answer} -> {:ok, model_spec, shadow_answer, latency_us}
@@ -527,13 +530,31 @@ defmodule AshJudgments.Registry.Judge do
   # The wire question: the exact object sent for this question, via the
   # answer type's own to_question/3 (§3.3 — before the provider's
   # normalisation). The hash feeds the §4.4 cache key and the record.
-  defp wire_question(question) do
+  defp wire_question(question, matrix?) do
     criteria = question_criteria(question)
     instructions = question_description(question)
 
-    case question.type.to_question(instructions, criteria, wire_constraints(question)) do
-      {:ok, wire} -> wire
-      _ -> %{instructions: instructions, criteria: criteria}
+    wire =
+      case question.type.to_question(instructions, criteria, wire_constraints(question)) do
+        {:ok, wire} -> wire
+        _ -> %{instructions: instructions, criteria: criteria}
+      end
+
+    # An Evidence question that declares its packet asks a companion
+    # extraction in the same request; the pair is the wire identity.
+    case Companion.packet(question, matrix?) do
+      nil -> wire
+      ids -> Companion.wire_question(wire, ids)
+    end
+  end
+
+  # The one place the judge calls upstream: an Evidence question with a
+  # declared packet asks its companion extraction in the same request, so
+  # its citations ride a slot the wire can answer.
+  defp evaluate(question, matrix?, input, evaluate_opts, context) do
+    case Companion.packet(question, matrix?) do
+      nil -> AshAi.Actions.Evaluate.run(input, evaluate_opts, context)
+      ids -> Companion.run(question, ids, input, evaluate_opts, context)
     end
   end
 
