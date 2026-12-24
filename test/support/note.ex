@@ -59,6 +59,31 @@ defmodule AshJudgments.Test.Note do
       state_projection(AshJudgments.Test.Projections.NoteText)
       state_shape(%{"text" => "string"})
     end
+
+    # An Evidence question that declares its packet: the verdict and the
+    # atoms it rests on (the companion extraction). `notes_evidence_open`
+    # declares no packet and stays a bare choice.
+    question :notes_evidence_cited do
+      type AshJudgments.Evaluate.Evidence
+      constraints(source_enum: ["a01", "a02", "a03"])
+      instructions("Does the note support the plan?")
+      version(1)
+      family(:clinic_notes)
+      profile(:test_local)
+      state_projection(AshJudgments.Test.Projections.NoteText)
+      state_shape(%{"text" => "string"})
+      ttl(3600)
+    end
+
+    question :notes_evidence_open do
+      type AshJudgments.Evaluate.Evidence
+      instructions("Does the note support the plan?")
+      version(1)
+      family(:clinic_notes)
+      profile(:test_local)
+      state_projection(AshJudgments.Test.Projections.NoteText)
+      state_shape(%{"text" => "string"})
+    end
   end
 
   postgres do

@@ -14,6 +14,8 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ### Features:
 
+- An Evidence question that declares `source_enum` now asks a companion `:extraction` ("which atoms does your verdict rest on") in the same request, and the recorded answer's `source_ids` come from it. A schema-driven serve answers only the slots a question's kind declares: a `:choice` has no `source_ids` slot, and the serve drops the `source_enum` key, so every such verdict recorded no citations. The recorded answer keeps its shape; ids outside the packet reject, and a reply with no citation slot is an error that records nothing. A question with no `source_enum`, and a matrix call, are unchanged. The wire-question hash of a packet question now covers the pair, so its cached judgments miss once.
+
 - Configuration is read through `ScopedEnv` ([scoped_env](https://github.com/lukegalea/scoped_env)): app env through `ScopedEnv.get_env/3` and the `{:system, var}` OS reads through `ScopedEnv.os_env/2`. Outside a test build these are `Application.get_env/3` and `System.get_env/2`. A host whose test build sets `config :scoped_env, process_overrides?: true` can set `:families`, `:ledger`, `:facts`, `:region`, `:profiles` or any other key, or an OS variable a profile names, for one test with `ScopedEnv.Test`, so that test can run async.
 
 - `AshJudgments.Calibration.Splits.audit?/3` and `audit_draw/2`: the random audit's draw (ADR 0041). A key is drawn
