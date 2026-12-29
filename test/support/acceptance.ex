@@ -8,9 +8,16 @@
 defmodule AshJudgments.AcceptanceFakeReqLLM do
   @moduledoc """
   The wire stand-in for `AshJudgments.Acceptance`: answers a decision (a choice
-  whose criteria include `irrelevant`) and an evidence verdict (criteria
-  including `insufficient`) from the process dictionary, and hands the request
-  to the test.
+  whose criteria include `irrelevant`), an evidence verdict (criteria
+  including `insufficient`) and the verdict's per-atom companions (criteria
+  including `bears`) from the process dictionary, and hands the request to the
+  test.
+
+  It answers the way the typesafe serve does: only `choice`, `score` and `noul`
+  questions are accepted, anything else rejects the whole request, and a
+  `:choice` reply never carries `source_ids`. Set `:bears` to the ids whose
+  atoms bear on the criterion (default: the shortlist's first), and
+  `:citation` to `:omit` or a reply map to break the companions.
   """
 
   def evaluate(model, state, questions, _opts) do
@@ -18,33 +25,61 @@ defmodule AshJudgments.AcceptanceFakeReqLLM do
     test = List.last(Process.get(:"$callers", [])) || self()
     send(test, {:acceptance_call, model, state, questions})
 
-    {:ok,
-     %{
-       object:
-         Map.new(questions, fn {key, question} ->
-           {key, answer(Map.keys(question[:criteria] || question["criteria"] || %{}), state)}
-         end)
-     }}
+    if Enum.all?(questions, fn {_key, q} -> q[:type] in [:choice, :score, :noul] end) do
+      {:ok,
+       %{
+         object:
+           questions
+           |> Enum.map(fn {key, question} -> {key, answer(question, state)} end)
+           |> Enum.reject(&match?({_key, :omit}, &1))
+           |> Map.new()
+       }}
+    else
+      {:error, RuntimeError.exception("422 INVALID_REQUEST: unknown question type")}
+    end
   end
 
   defp first_shortlisted(%{"shortlist" => [%{"id" => id} | _]}), do: id
   defp first_shortlisted(_state), do: "A1"
 
-  defp answer(options, state) do
-    if "irrelevant" in options do
-      Process.get(:decision, %{
-        "choice" => "supports",
-        "probabilities" => %{"supports" => 0.8, "contradicts" => 0.1, "irrelevant" => 0.1},
-        "confidence" => 0.8
-      })
-    else
-      Process.get(:verdict, %{
-        "choice" => "supports",
-        "probabilities" => %{"supports" => 0.9, "contradicts" => 0.05, "insufficient" => 0.05},
-        "confidence" => 0.9,
-        "source_ids" => [first_shortlisted(state)]
-      })
+  defp answer(%{type: :choice} = question, state) do
+    options = question[:criteria] |> Map.keys() |> Enum.map(&to_string/1)
+
+    cond do
+      "irrelevant" in options ->
+        Process.get(:decision, %{
+          "choice" => "supports",
+          "probabilities" => %{"supports" => 0.8, "contradicts" => 0.1, "irrelevant" => 0.1},
+          "confidence" => 0.8
+        })
+
+      "bears" in options ->
+        Process.get(:citation) || citation(question[:instructions], state)
+
+      true ->
+        Process.get(:verdict, %{
+          "choice" => "supports",
+          "probabilities" => %{"supports" => 0.9, "contradicts" => 0.05, "insufficient" => 0.05},
+          "confidence" => 0.9
+        })
     end
+  end
+
+  defp citation(instructions, state) do
+    bears = Process.get(:bears, [first_shortlisted(state)])
+    [_, id] = Regex.run(~r/with id (\S+)\./, instructions)
+
+    if id in bears,
+      do: %{
+        "choice" => "bears",
+        "probabilities" => %{"bears" => 0.9, "does_not_bear" => 0.1},
+        "confidence" => 0.9
+      },
+      else: %{
+        "choice" => "does_not_bear",
+        "probabilities" => %{"bears" => 0.1, "does_not_bear" => 0.9},
+        "confidence" => 0.9
+      }
   end
 end
 

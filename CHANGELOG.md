@@ -12,9 +12,13 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ## [Unreleased]
 
+### Bug Fixes:
+
+- `AshJudgments.Acceptance`'s verdict asks for its citations, as the registry's judge does. It called upstream evaluate directly, so on a schema-driven serve every verdict came back with an empty `cited_ids` and the acceptance cascade read it as `insufficient`. A reply that leaves a companion question unanswered is `{:error, {:bad_response, _}}`. A host test that stands in for the judge's wire (`req_llm:`) has to answer the companion choices too (`bears` or `does_not_bear`).
+
 ### Features:
 
-- An Evidence question that declares `source_enum` now asks a companion `:extraction` ("which atoms does your verdict rest on") in the same request, and the recorded answer's `source_ids` come from it. A schema-driven serve answers only the slots a question's kind declares: a `:choice` has no `source_ids` slot, and the serve drops the `source_enum` key, so every such verdict recorded no citations. The recorded answer keeps its shape; ids outside the packet reject, and a reply with no citation slot is an error that records nothing. A question with no `source_enum`, and a matrix call, are unchanged. The wire-question hash of a packet question now covers the pair, so its cached judgments miss once.
+- An Evidence question that declares `source_enum` now asks a companion two-way choice per atom ("does this atom bear on the question") in the same request, and the recorded answer's `source_ids` are the atoms whose chosen option is `bears`. A schema-driven serve answers only the slots a question's kind declares: a `:choice` has no `source_ids` slot, and the serve drops the `source_enum` key, so every such verdict recorded no citations. A verdict other than `supports` or `contradicts` cites nothing, an unanswered companion is an error that records nothing, and a packet holds at most 64 atoms. A question with no `source_enum`, and a matrix call, are unchanged. The wire-question hash of a packet question now covers the companions, so its cached judgments miss once.
 
 - Configuration is read through `ScopedEnv` ([scoped_env](https://github.com/lukegalea/scoped_env)): app env through `ScopedEnv.get_env/3` and the `{:system, var}` OS reads through `ScopedEnv.os_env/2`. Outside a test build these are `Application.get_env/3` and `System.get_env/2`. A host whose test build sets `config :scoped_env, process_overrides?: true` can set `:families`, `:ledger`, `:facts`, `:region`, `:profiles` or any other key, or an OS variable a profile names, for one test with `ScopedEnv.Test`, so that test can run async.
 

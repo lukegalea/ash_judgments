@@ -61,7 +61,7 @@ defmodule AshJudgments.Test.Note do
     end
 
     # An Evidence question that declares its packet: the verdict and the
-    # atoms it rests on (the companion extraction). `notes_evidence_open`
+    # atoms that bear on it (a companion choice per atom). `notes_evidence_open`
     # declares no packet and stays a bare choice.
     question :notes_evidence_cited do
       type AshJudgments.Evaluate.Evidence

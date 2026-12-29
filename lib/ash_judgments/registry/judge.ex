@@ -540,23 +540,17 @@ defmodule AshJudgments.Registry.Judge do
         _ -> %{instructions: instructions, criteria: criteria}
       end
 
-    # An Evidence question that declares its packet asks a companion
-    # extraction in the same request; the pair is the wire identity.
+    # An Evidence question that declares its packet asks a companion choice
+    # per atom in the same request; together they are the wire identity.
     case Companion.packet(question, matrix?) do
       nil -> wire
       ids -> Companion.wire_question(wire, ids)
     end
   end
 
-  # The one place the judge calls upstream: an Evidence question with a
-  # declared packet asks its companion extraction in the same request, so
-  # its citations ride a slot the wire can answer.
-  defp evaluate(question, matrix?, input, evaluate_opts, context) do
-    case Companion.packet(question, matrix?) do
-      nil -> AshAi.Actions.Evaluate.run(input, evaluate_opts, context)
-      ids -> Companion.run(question, ids, input, evaluate_opts, context)
-    end
-  end
+  # The one place the judge calls upstream.
+  defp evaluate(question, matrix?, input, evaluate_opts, context),
+    do: Companion.evaluate(question, matrix?, input, evaluate_opts, context)
 
   # A Choice's plain option list is not an answer-type constraint: upstream
   # takes `of:` as an Ash.Type.Enum or `:atom` with `one_of` only. The

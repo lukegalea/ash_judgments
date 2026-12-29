@@ -80,27 +80,71 @@ defmodule AshJudgments.AcceptanceTest do
     assert_received {:acceptance_call, _model, %{"shortlist" => [%{"id" => "A1"}, _]}, _}
   end
 
-  test "not_applicable is insufficient, and cites nothing", %{conf: conf} do
+  test "verdict asks one two-way choice per shortlisted atom, in one request", %{conf: conf} do
+    Process.put(:bears, ["A2", "A1"])
+
+    assert {:ok, %{verdict: "supports", cited_ids: ["A1", "A2"]}} =
+             Acceptance.verdict(conf, verdict_request())
+
+    assert_received {:acceptance_call, _model, _state, questions}
+    assert map_size(questions) == 3
+    assert Enum.all?(questions, fn {_key, q} -> q.type == :choice end)
+
+    verdict = questions[:verdict] || questions["verdict"]
+    assert verdict.instructions =~ "Criterion: The export is documented."
+    refute verdict.instructions =~ "Cite"
+
+    asked = for {_key, q} <- questions, q != verdict, do: q.instructions
+    assert Enum.any?(asked, &(&1 =~ "atom with id A1."))
+    assert Enum.any?(asked, &(&1 =~ "atom with id A2."))
+
+    refute_received {:acceptance_call, _model, _state, _questions}
+  end
+
+  test "a verdict no atom bears on cites nothing", %{conf: conf} do
+    Process.put(:bears, [])
+
+    assert {:ok, %{verdict: "supports", cited_ids: []}} =
+             Acceptance.verdict(conf, verdict_request())
+  end
+
+  test "an insufficient verdict cites nothing, whatever atoms bear", %{conf: conf} do
+    Process.put(:bears, ["A1", "A2"])
+
     Process.put(:verdict, %{
-      "choice" => "not_applicable",
-      "probabilities" => %{"not_applicable" => 1.0},
-      "confidence" => 1.0,
-      "source_ids" => []
+      "choice" => "insufficient",
+      "probabilities" => %{"insufficient" => 1.0},
+      "confidence" => 1.0
     })
 
     assert {:ok, %{verdict: "insufficient", cited_ids: []}} =
              Acceptance.verdict(conf, verdict_request())
   end
 
-  test "a citation outside the shortlist is an error, never a verdict", %{conf: conf} do
-    Process.put(:verdict, %{
-      "choice" => "supports",
-      "probabilities" => %{"supports" => 1.0},
-      "confidence" => 1.0,
-      "source_ids" => ["Z9"]
+  test "an unanswered companion is an error, never a shorter citation list", %{conf: conf} do
+    Process.put(:citation, :omit)
+    assert {:error, {:bad_response, _}} = Acceptance.verdict(conf, verdict_request())
+  end
+
+  test "a companion answered outside its options is an error", %{conf: conf} do
+    Process.put(:citation, %{
+      "choice" => "perhaps",
+      "probabilities" => %{"perhaps" => 1.0},
+      "confidence" => 1.0
     })
 
     assert {:error, {:bad_response, _}} = Acceptance.verdict(conf, verdict_request())
+  end
+
+  test "not_applicable is insufficient, and cites nothing", %{conf: conf} do
+    Process.put(:verdict, %{
+      "choice" => "not_applicable",
+      "probabilities" => %{"not_applicable" => 1.0},
+      "confidence" => 1.0
+    })
+
+    assert {:ok, %{verdict: "insufficient", cited_ids: []}} =
+             Acceptance.verdict(conf, verdict_request())
   end
 
   test "the acceptance cascade runs on it end to end" do
