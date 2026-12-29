@@ -32,11 +32,13 @@ if Code.ensure_loaded?(AshAcceptance.Judge.Verdicter) do
       as the state. The answer's probabilities are the instrument's distribution.
     - **Verdict** (`verdict/2`): one `AshJudgments.Evaluate.Evidence` over the
       shortlist, its `source_enum` the shortlist's ids, so a citation outside the
-      shortlist is a cast failure, never a verdict. The citations come from a
-      companion `AshJudgments.Evaluate.Extraction` in the same request, because a
-      choice has no `source_ids` slot on a schema-driven serve; a reply without
-      the companion's answer is `{:error, {:bad_response, _}}`, never a verdict
-      with no citations. `not_applicable` is answered as `insufficient`: unknown
+      shortlist is a cast failure, never a verdict. The citations come from
+      companion choices in the same request, one per shortlisted atom ("does this
+      atom bear on the criterion"), because a choice has no `source_ids` slot on a
+      schema-driven serve: an atom is cited when the instrument's chosen option is
+      `bears` (`AshJudgments.Registry.Judge.Companion`). A reply that leaves one
+      unanswered is `{:error, {:bad_response, _}}`, never a verdict with fewer
+      citations. `not_applicable` is answered as `insufficient`: unknown
       never passes.
 
     Text only: a figure's transcription is in its atom's text, and the image is not
@@ -66,6 +68,17 @@ if Code.ensure_loaded?(AshAcceptance.Judge.Verdicter) do
 
     alias AshJudgments.Profile
     alias AshJudgments.Registry.Judge.Companion
+
+    # The companion wording for a criterion over a shortlist; `{id}` is the atom's.
+    @citation_wording %{
+      instructions:
+        "Look only at the shortlisted atom with id {id}. Is it evidence that the criterion, " <>
+          "or any one part of it, holds or fails?",
+      descriptions: [
+        bears: "The atom shows that some part of the criterion holds or fails",
+        does_not_bear: "The atom shows nothing about any part of the criterion"
+      ]
+    }
 
     # Dialyzer narrows Profile.model_spec/3's success typing to its error union
     # (the false-positive shape profile.ex's resolver and the exploration run
@@ -176,8 +189,7 @@ if Code.ensure_loaded?(AshAcceptance.Judge.Verdicter) do
 
       instructions =
         "#{request["system"]}\n\nCriterion: #{criterion}\n" <>
-          "Does the shortlist support the criterion, contradict it, or is it insufficient? " <>
-          "Cite the ids of the atoms your answer rests on, from the shortlist only."
+          "Does the shortlist support the criterion, contradict it, or is it insufficient?"
 
       with {:ok, answer} <-
              evaluate(
@@ -242,7 +254,7 @@ if Code.ensure_loaded?(AshAcceptance.Judge.Verdicter) do
         question = %{type: type, constraints: constraints}
         input = %{action: action, arguments: %{}}
 
-        case Companion.evaluate(question, false, input, opts, %{}) do
+        case Companion.evaluate(question, false, input, opts, %{}, @citation_wording) do
           {:ok, answer} -> {:ok, answer}
           {:error, error} -> {:error, {:bad_response, describe(error)}}
         end

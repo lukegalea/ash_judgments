@@ -540,8 +540,8 @@ defmodule AshJudgments.Registry.Judge do
         _ -> %{instructions: instructions, criteria: criteria}
       end
 
-    # An Evidence question that declares its packet asks a companion
-    # extraction in the same request; the pair is the wire identity.
+    # An Evidence question that declares its packet asks a companion choice
+    # per atom in the same request; together they are the wire identity.
     case Companion.packet(question, matrix?) do
       nil -> wire
       ids -> Companion.wire_question(wire, ids)

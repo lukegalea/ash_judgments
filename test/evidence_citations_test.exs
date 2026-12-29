@@ -10,9 +10,8 @@ defmodule AshJudgments.EvidenceCitationsTest do
   no `source_ids` for a `:choice`, and drops any key it does not know, so an
   Evidence question that only *hints* its packet on the choice records an
   empty citation list for every verdict. An Evidence question that declares
-  `source_enum` therefore asks a companion `:extraction` ("which atoms does
-  this verdict rest on") in the same request, and the recorded answer takes
-  its `source_ids` from that reply.
+  `source_enum` therefore asks a companion two-way choice per atom in the
+  same request, and the recorded answer cites the atoms that bear on it.
   """
 
   # Serial: clears the shared ledger tables and sets the global :ledger env.
@@ -57,18 +56,20 @@ defmodule AshJudgments.EvidenceCitationsTest do
   end
 
   describe "a question that declares its packet" do
-    test "asks the verdict and a companion extraction in ONE request" do
+    test "asks the verdict and one choice per atom in ONE request" do
       assert {:ok, _answer} = judge(:judge_notes_evidence_cited)
 
       questions = request()
-      assert map_size(questions) == 2
+      assert map_size(questions) == 4
+      assert Enum.all?(questions, fn {_key, q} -> q.type == :choice end)
 
-      assert [%{type: :choice}] = for({_, %{type: :choice} = q} <- questions, do: q)
-      assert [%{type: :extraction}] = for({_, %{type: :extraction} = q} <- questions, do: q)
+      for id <- ~w(a01 a02 a03),
+          do: assert(Enum.any?(questions, fn {_key, q} -> q.instructions =~ "id #{id}." end))
+
       refute_received {:judge_call, _, _, _}
     end
 
-    test "the answer's source_ids come from the extraction, inside the packet" do
+    test "the answer's source_ids are the atoms that bear, in the packet's order" do
       assert {:ok, answer} = judge(:judge_notes_evidence_cited)
 
       assert answer.value == :supports
@@ -94,45 +95,56 @@ defmodule AshJudgments.EvidenceCitationsTest do
       assert second.source_ids == first.source_ids
     end
 
-    test "no atoms found is an empty citation list, not an error" do
-      ScopedEnv.Test.put_env(:ash_judgments, :extraction_reply, :not_found)
+    test "no atom bears is an empty citation list, not an error" do
+      ScopedEnv.Test.put_env(:ash_judgments, :bears, [])
 
       assert {:ok, answer} = judge(:judge_notes_evidence_cited)
       assert answer.value == :supports
       assert answer.source_ids == []
     end
 
-    test "an id outside the packet rejects the whole answer, nothing is recorded" do
-      ScopedEnv.Test.put_env(:ash_judgments, :extraction_reply, {:found, ["a01", "zzz"]})
+    test "an insufficient verdict cites nothing, whatever atoms bear" do
+      ScopedEnv.Test.put_env(:ash_judgments, :verdict_choice, "insufficient")
 
-      assert {:error, error} = judge(:judge_notes_evidence_cited)
-      assert Exception.message(error) =~ "zzz"
+      assert {:ok, answer} = judge(:judge_notes_evidence_cited)
+      assert answer.value == :insufficient
+      assert answer.source_ids == []
+    end
+
+    test "a companion answered outside its options rejects, nothing is recorded" do
+      ScopedEnv.Test.put_env(:ash_judgments, :companion_reply, :unknown_option)
+
+      assert {:error, _error} = judge(:judge_notes_evidence_cited)
       assert Ash.read!(Judgment) == []
     end
 
-    test "a serve that returns no citation slot fails loudly, never as empty citations" do
-      ScopedEnv.Test.put_env(:ash_judgments, :extraction_reply, :no_source_ids)
-
-      assert {:error, error} = judge(:judge_notes_evidence_cited)
-      assert Exception.message(error) =~ "extraction answer"
-      assert Ash.read!(Judgment) == []
-    end
-
-    test "a serve that leaves the companion unanswered fails loudly" do
-      ScopedEnv.Test.put_env(:ash_judgments, :extraction_reply, :omit)
+    test "a serve that leaves a companion unanswered fails loudly" do
+      ScopedEnv.Test.put_env(:ash_judgments, :companion_reply, :omit)
 
       assert {:error, error} = judge(:judge_notes_evidence_cited)
       assert Exception.message(error) =~ "no answer returned"
       assert Ash.read!(Judgment) == []
     end
+
+    test "a packet over the limit is refused before the wire" do
+      question = %{
+        type: AshJudgments.Evaluate.Evidence,
+        constraints: [source_enum: Enum.map(1..65, &"a#{&1}")]
+      }
+
+      assert {:error, %ArgumentError{} = error} =
+               AshJudgments.Registry.Judge.Companion.evaluate(question, false, %{}, [], %{})
+
+      assert Exception.message(error) =~ "at most 64"
+    end
   end
 
   describe "shadow mode" do
-    test "the candidate asks the companion too and its row records the citations" do
+    test "the candidate asks the companions too and its row records the citations" do
       assert {:ok, answer} = judge_in(:judge_notes_evidence_cited, :shadow)
 
       questions = request()
-      assert map_size(questions) == 2
+      assert map_size(questions) == 4
 
       [shadow] = Ash.read!(Judgment)
       assert shadow.mode == :shadow
@@ -152,7 +164,7 @@ defmodule AshJudgments.EvidenceCitationsTest do
   end
 
   describe "the wire identity" do
-    test "a packet question's wire hash covers the companion; a bare one does not" do
+    test "a packet question's wire hash covers the companions; a bare one does not" do
       assert {:ok, _} = judge(:judge_notes_evidence_cited)
       assert {:ok, _} = judge(:judge_notes_evidence_open)
 
