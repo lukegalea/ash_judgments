@@ -27,6 +27,11 @@ defmodule AshJudgments.Registry.Judge.Companion do
   error and records nothing — never an empty citation list.
 
   A question that declares no packet, and any matrix call, is unchanged.
+
+  `evaluate/5` is the entry point: the registry's judge and
+  `AshJudgments.Acceptance` both call upstream through it. A caller that runs
+  an Evidence question with a `source_enum` over upstream evaluate directly
+  gets no citations from a schema-driven serve.
   """
 
   alias AshJudgments.Evaluate.{Evidence, Extraction}
@@ -37,6 +42,18 @@ defmodule AshJudgments.Registry.Judge.Companion do
   @citation_instructions "Which of the source atoms in the state does your verdict rest on? " <>
                            "Answer found, with value true and the ids of exactly those atoms, " <>
                            "or not_found when the verdict rests on none. Ids only, never quotations."
+
+  @doc """
+  Calls upstream evaluate for `question` (its `type` and `constraints`): the
+  pair in one request when it needs a companion, else the question as it is.
+  """
+  @spec evaluate(map(), boolean(), map(), keyword(), term()) :: {:ok, term()} | {:error, term()}
+  def evaluate(question, matrix?, input, evaluate_opts, context) do
+    case packet(question, matrix?) do
+      nil -> AshAi.Actions.Evaluate.run(input, evaluate_opts, context)
+      ids -> run(question, ids, input, evaluate_opts, context)
+    end
+  end
 
   @doc """
   The packet's atom ids when the question needs a companion, else `nil`.
@@ -68,10 +85,8 @@ defmodule AshJudgments.Registry.Judge.Companion do
   Runs the two questions in one upstream call and folds the answers back
   into one Evidence answer. `run` is the upstream evaluate function.
   """
-  @spec run(map(), [String.t()], Ash.ActionInput.t(), keyword(), term(), (term(),
-                                                                          keyword(),
-                                                                          term() ->
-                                                                            term())) ::
+  @spec run(map(), [String.t()], map(), keyword(), term(), (term(), keyword(), term() ->
+                                                              term())) ::
           {:ok, term()} | {:error, term()}
   def run(question, ids, input, evaluate_opts, context, run \\ &AshAi.Actions.Evaluate.run/3) do
     input = %{input | action: companion_action(input.action, question, ids)}

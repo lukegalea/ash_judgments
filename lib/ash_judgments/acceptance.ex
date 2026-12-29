@@ -32,8 +32,12 @@ if Code.ensure_loaded?(AshAcceptance.Judge.Verdicter) do
       as the state. The answer's probabilities are the instrument's distribution.
     - **Verdict** (`verdict/2`): one `AshJudgments.Evaluate.Evidence` over the
       shortlist, its `source_enum` the shortlist's ids, so a citation outside the
-      shortlist is a cast failure, never a verdict. `not_applicable` is answered as
-      `insufficient`: unknown never passes.
+      shortlist is a cast failure, never a verdict. The citations come from a
+      companion `AshJudgments.Evaluate.Extraction` in the same request, because a
+      choice has no `source_ids` slot on a schema-driven serve; a reply without
+      the companion's answer is `{:error, {:bad_response, _}}`, never a verdict
+      with no citations. `not_applicable` is answered as `insufficient`: unknown
+      never passes.
 
     Text only: a figure's transcription is in its atom's text, and the image is not
     sent (the evidence type has no image channel).
@@ -61,6 +65,7 @@ if Code.ensure_loaded?(AshAcceptance.Judge.Verdicter) do
     @behaviour AshAcceptance.Judge.Verdicter
 
     alias AshJudgments.Profile
+    alias AshJudgments.Registry.Judge.Companion
 
     # Dialyzer narrows Profile.model_spec/3's success typing to its error union
     # (the false-positive shape profile.ex's resolver and the exploration run
@@ -212,9 +217,9 @@ if Code.ensure_loaded?(AshAcceptance.Judge.Verdicter) do
       ArgumentError -> nil
     end
 
-    # One question over upstream evaluate, the explore tier's ad-hoc call shape: a
-    # synthetic action carries the return type and its initialized constraints;
-    # nothing is declared or registered.
+    # One question (with its companion, for a verdict) over upstream evaluate, the
+    # explore tier's ad-hoc call shape: a synthetic action carries the return type
+    # and its initialized constraints; nothing is declared or registered.
     defp evaluate(conf, type, constraints, state, instructions, criteria) do
       with {:ok, constraints} <- init(type, constraints),
            {:ok, model} <- Profile.model_spec(conf.profile, %{}, %{}),
@@ -234,7 +239,10 @@ if Code.ensure_loaded?(AshAcceptance.Judge.Verdicter) do
           constraints: constraints
         }
 
-        case AshAi.Actions.Evaluate.run(%{action: action, arguments: %{}}, opts, %{}) do
+        question = %{type: type, constraints: constraints}
+        input = %{action: action, arguments: %{}}
+
+        case Companion.evaluate(question, false, input, opts, %{}) do
           {:ok, answer} -> {:ok, answer}
           {:error, error} -> {:error, {:bad_response, describe(error)}}
         end

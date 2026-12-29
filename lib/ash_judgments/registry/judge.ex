@@ -548,15 +548,9 @@ defmodule AshJudgments.Registry.Judge do
     end
   end
 
-  # The one place the judge calls upstream: an Evidence question with a
-  # declared packet asks its companion extraction in the same request, so
-  # its citations ride a slot the wire can answer.
-  defp evaluate(question, matrix?, input, evaluate_opts, context) do
-    case Companion.packet(question, matrix?) do
-      nil -> AshAi.Actions.Evaluate.run(input, evaluate_opts, context)
-      ids -> Companion.run(question, ids, input, evaluate_opts, context)
-    end
-  end
+  # The one place the judge calls upstream.
+  defp evaluate(question, matrix?, input, evaluate_opts, context),
+    do: Companion.evaluate(question, matrix?, input, evaluate_opts, context)
 
   # A Choice's plain option list is not an answer-type constraint: upstream
   # takes `of:` as an Ash.Type.Enum or `:atom` with `one_of` only. The

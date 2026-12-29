@@ -8,9 +8,13 @@
 defmodule AshJudgments.AcceptanceFakeReqLLM do
   @moduledoc """
   The wire stand-in for `AshJudgments.Acceptance`: answers a decision (a choice
-  whose criteria include `irrelevant`) and an evidence verdict (criteria
-  including `insufficient`) from the process dictionary, and hands the request
-  to the test.
+  whose criteria include `irrelevant`), an evidence verdict (criteria
+  including `insufficient`) and the verdict's companion extraction from the
+  process dictionary, and hands the request to the test.
+
+  It answers the way the typesafe serve does: a question gets the slots its
+  KIND declares, so a `:choice` reply never carries `source_ids`. Set
+  `:citations` to a reply map, or to `:omit` to leave the extraction unanswered.
   """
 
   def evaluate(model, state, questions, _opts) do
@@ -21,17 +25,26 @@ defmodule AshJudgments.AcceptanceFakeReqLLM do
     {:ok,
      %{
        object:
-         Map.new(questions, fn {key, question} ->
-           {key, answer(Map.keys(question[:criteria] || question["criteria"] || %{}), state)}
-         end)
+         questions
+         |> Enum.map(fn {key, question} -> {key, answer(question, state)} end)
+         |> Enum.reject(&match?({_key, :omit}, &1))
+         |> Map.new()
      }}
   end
 
   defp first_shortlisted(%{"shortlist" => [%{"id" => id} | _]}), do: id
   defp first_shortlisted(_state), do: "A1"
 
-  defp answer(options, state) do
-    if "irrelevant" in options do
+  defp answer(%{type: :extraction}, state) do
+    Process.get(:citations, %{
+      "status" => "found",
+      "value" => true,
+      "source_ids" => [first_shortlisted(state)]
+    })
+  end
+
+  defp answer(%{type: :choice} = question, _state) do
+    if "irrelevant" in Map.keys(question[:criteria] || %{}) do
       Process.get(:decision, %{
         "choice" => "supports",
         "probabilities" => %{"supports" => 0.8, "contradicts" => 0.1, "irrelevant" => 0.1},
@@ -41,8 +54,7 @@ defmodule AshJudgments.AcceptanceFakeReqLLM do
       Process.get(:verdict, %{
         "choice" => "supports",
         "probabilities" => %{"supports" => 0.9, "contradicts" => 0.05, "insufficient" => 0.05},
-        "confidence" => 0.9,
-        "source_ids" => [first_shortlisted(state)]
+        "confidence" => 0.9
       })
     end
   end

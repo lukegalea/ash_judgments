@@ -12,6 +12,10 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ## [Unreleased]
 
+### Bug Fixes:
+
+- `AshJudgments.Acceptance`'s verdict asks the companion `:extraction` for its citations, as the registry's judge does. It called upstream evaluate directly, so on a schema-driven serve every verdict came back with an empty `cited_ids` and the acceptance cascade read it as `insufficient`. A reply without the citation slot is now `{:error, {:bad_response, _}}`. A host test that stands in for the judge's wire (`req_llm:`) has to answer the `:extraction` question too, with `status`, `value` and `source_ids`.
+
 ### Features:
 
 - An Evidence question that declares `source_enum` now asks a companion `:extraction` ("which atoms does your verdict rest on") in the same request, and the recorded answer's `source_ids` come from it. A schema-driven serve answers only the slots a question's kind declares: a `:choice` has no `source_ids` slot, and the serve drops the `source_enum` key, so every such verdict recorded no citations. The recorded answer keeps its shape; ids outside the packet reject, and a reply with no citation slot is an error that records nothing. A question with no `source_enum`, and a matrix call, are unchanged. The wire-question hash of a packet question now covers the pair, so its cached judgments miss once.
