@@ -39,7 +39,9 @@ if Code.ensure_loaded?(AshAcceptance.Judge.Verdicter) do
       `bears` (`AshJudgments.Registry.Judge.Companion`). A reply that leaves one
       unanswered is `{:error, {:bad_response, _}}`, never a verdict with fewer
       citations. `not_applicable` is answered as `insufficient`: unknown
-      never passes.
+      never passes. The verdict carries the instrument's own `confidence`, which
+      a certified band table's minimum is compared with; a reply whose confidence
+      is missing or is not a number from 0 to 1 is `{:error, {:bad_response, _}}`.
 
     Text only: a figure's transcription is in its atom's text, and the image is not
     sent (the evidence type has no image channel).
@@ -205,6 +207,7 @@ if Code.ensure_loaded?(AshAcceptance.Judge.Verdicter) do
         {:ok,
          %{
            verdict: verdict,
+           confidence: answer.confidence,
            reason:
              "the instrument answered #{answer.value} " <>
                "(confidence #{Float.round(answer.confidence * 1.0, 3)})",

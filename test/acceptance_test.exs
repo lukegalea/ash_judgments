@@ -46,6 +46,9 @@ defmodule AshJudgments.AcceptanceTest do
     }
   end
 
+  defp supports(confidence),
+    do: Map.merge(%{"choice" => "supports", "probabilities" => %{"supports" => 1.0}}, confidence)
+
   test "configure refuses a missing or unknown profile" do
     assert {:error, {:invalid_config, _}} = Acceptance.configure([])
     assert {:error, {:invalid_config, _}} = Acceptance.configure(profile: :no_such_profile)
@@ -78,6 +81,33 @@ defmodule AshJudgments.AcceptanceTest do
     assert reason =~ "supports"
 
     assert_received {:acceptance_call, _model, %{"shortlist" => [%{"id" => "A1"}, _]}, _}
+  end
+
+  test "verdict answers the instrument's own confidence, as a number", %{conf: conf} do
+    assert {:ok, %{confidence: 0.9}} = Acceptance.verdict(conf, verdict_request())
+
+    for {given, answered} <- [{0.41, 0.41}, {1, 1.0}, {0, 0.0}] do
+      Process.put(:verdict, supports(%{"confidence" => given}))
+      assert {:ok, %{confidence: ^answered}} = Acceptance.verdict(conf, verdict_request())
+    end
+  end
+
+  test "a reply with no usable confidence is an error, never a verdict without one", %{conf: conf} do
+    for reply <- [
+          supports(%{}),
+          supports(%{"confidence" => nil}),
+          supports(%{"confidence" => "0.95"}),
+          supports(%{"confidence" => 1.5}),
+          supports(%{"confidence" => -0.1})
+        ] do
+      Process.put(:verdict, reply)
+      assert {:error, {:bad_response, _}} = Acceptance.verdict(conf, verdict_request())
+    end
+  end
+
+  test "a call that errors answers no verdict and no confidence", %{conf: conf} do
+    Process.put(:verdict, :omit)
+    assert {:error, {:bad_response, _}} = Acceptance.verdict(conf, verdict_request())
   end
 
   test "verdict asks one two-way choice per shortlisted atom, in one request", %{conf: conf} do

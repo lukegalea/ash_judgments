@@ -17,13 +17,14 @@ defmodule AshJudgments.AcceptanceFakeReqLLM do
   questions are accepted, anything else rejects the whole request, and a
   `:choice` reply never carries `source_ids`. Set `:bears` to the ids whose
   atoms bear on the criterion (default: the shortlist's first), and
-  `:citation` to `:omit` or a reply map to break the companions.
+  `:citation` to `:omit` or a reply map to break the companions. The cascade
+  calls a judge from a process of its own, so a setting is read from the test
+  process.
   """
 
   def evaluate(model, state, questions, _opts) do
     # The decider calls from tasks: reply to the test process, the root caller.
-    test = List.last(Process.get(:"$callers", [])) || self()
-    send(test, {:acceptance_call, model, state, questions})
+    send(test_process(), {:acceptance_call, model, state, questions})
 
     if Enum.all?(questions, fn {_key, q} -> q[:type] in [:choice, :score, :noul] end) do
       {:ok,
@@ -39,6 +40,13 @@ defmodule AshJudgments.AcceptanceFakeReqLLM do
     end
   end
 
+  defp test_process, do: List.last(Process.get(:"$callers", [])) || self()
+
+  defp setting(key, default \\ nil) do
+    {:dictionary, dictionary} = Process.info(test_process(), :dictionary)
+    Keyword.get(dictionary, key, default)
+  end
+
   defp first_shortlisted(%{"shortlist" => [%{"id" => id} | _]}), do: id
   defp first_shortlisted(_state), do: "A1"
 
@@ -47,17 +55,17 @@ defmodule AshJudgments.AcceptanceFakeReqLLM do
 
     cond do
       "irrelevant" in options ->
-        Process.get(:decision, %{
+        setting(:decision, %{
           "choice" => "supports",
           "probabilities" => %{"supports" => 0.8, "contradicts" => 0.1, "irrelevant" => 0.1},
           "confidence" => 0.8
         })
 
       "bears" in options ->
-        Process.get(:citation) || citation(question[:instructions], state)
+        setting(:citation) || citation(question[:instructions], state)
 
       true ->
-        Process.get(:verdict, %{
+        setting(:verdict, %{
           "choice" => "supports",
           "probabilities" => %{"supports" => 0.9, "contradicts" => 0.05, "insufficient" => 0.05},
           "confidence" => 0.9
@@ -66,7 +74,7 @@ defmodule AshJudgments.AcceptanceFakeReqLLM do
   end
 
   defp citation(instructions, state) do
-    bears = Process.get(:bears, [first_shortlisted(state)])
+    bears = setting(:bears, [first_shortlisted(state)])
     [_, id] = Regex.run(~r/with id (\S+)\./, instructions)
 
     if id in bears,
