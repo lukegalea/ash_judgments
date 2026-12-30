@@ -104,7 +104,10 @@ defmodule AshJudgments.AcceptanceLedgerTest do
     assert verdict.state_ref["reason"] =~ "supports"
   end
 
-  test "a certified band table admits the instruments' answer, and the rows record it" do
+  # The answer and the ledger row of a criterion judged on `reply`, under a certified
+  # table that admits at 0.5 or more. The judge is made ready first: a broken reply to
+  # its canary would stop it there.
+  defp judged(id, reply) do
     {:ok, judge} =
       AshAcceptance.Judge.load(
         embedder: {AshJudgments.AcceptanceStubEmbedder, []},
@@ -114,7 +117,8 @@ defmodule AshJudgments.AcceptanceLedgerTest do
         ledger: {Ledger, resource: Judgment},
         band_table: %AshAcceptance.Bands{
           version: "SYNTHETIC-bt-1",
-          certified_by: "SYNTHETIC qa lead"
+          certified_by: "SYNTHETIC qa lead",
+          min_confidence: 0.5
         }
       )
 
@@ -128,18 +132,84 @@ defmodule AshJudgments.AcceptanceLedgerTest do
         "answer" => "README: export section"
       })
 
-    criterion = %{"id" => "DOC-2/AC-1", "version" => 1, "wording" => "The export is documented."}
+    criterion = %{"id" => id, "version" => 1, "wording" => "The export is documented."}
+    Process.put(:verdict, reply)
+    answer = AshAcceptance.AgentRun.Judged.verdict(judge, criterion, [run])
+    Process.delete(:verdict)
+    {answer, verdict_row(id)}
+  end
 
-    assert {:ok, %{"verdict" => "met", "judged" => [%{"band" => "admitted"}]}} =
-             AshAcceptance.AgentRun.Judged.verdict(judge, criterion, [run])
+  defp verdict_row(id) do
+    Judgment
+    |> Ash.Query.filter(subject_id == ^id and answer_kind == :evidence)
+    |> Ash.read_one!(authorize?: false)
+  end
 
-    verdict =
-      Judgment
-      |> Ash.Query.filter(subject_id == "DOC-2/AC-1" and answer_kind == :evidence)
-      |> Ash.read_one!(authorize?: false)
+  defp verdict_reply(confidence),
+    do: Map.merge(%{"choice" => "supports", "probabilities" => %{"supports" => 1.0}}, confidence)
 
-    assert verdict.state_ref["band"] == "admitted"
-    assert verdict.state_ref["band_table_version"] == "SYNTHETIC-bt-1"
+  test "a certified band table admits an answer at its minimum or more, and the row records it" do
+    for {confidence, id} <- [{0.9, "DOC-2/AC-1"}, {0.5, "DOC-2/AC-2"}] do
+      assert {{:ok, %{"verdict" => "met", "judged" => [%{"band" => "admitted"} = result]}}, row} =
+               judged(id, verdict_reply(%{"confidence" => confidence}))
+
+      assert result["confidence"] == confidence
+      assert row.state_ref["band"] == "admitted"
+      assert row.state_ref["band_table_version"] == "SYNTHETIC-bt-1"
+      assert Decimal.equal?(row.confidence, Decimal.from_float(confidence))
+    end
+  end
+
+  test "an answer below the minimum goes to a person, and the row keeps its confidence" do
+    assert {{:ok, %{"verdict" => "review", "judged" => [%{"band" => "review"}]}}, row} =
+             judged("DOC-3/AC-1", verdict_reply(%{"confidence" => 0.41}))
+
+    assert row.state_ref["band"] == "review"
+    refute Map.has_key?(row.state_ref, "band_table_version")
+    assert Decimal.equal?(row.confidence, Decimal.new("0.41"))
+  end
+
+  test "a reply with no usable confidence, or none at all, is never met and records no verdict" do
+    for {reply, n} <-
+          Enum.with_index([
+            verdict_reply(%{}),
+            verdict_reply(%{"confidence" => nil}),
+            verdict_reply(%{"confidence" => "0.95"}),
+            verdict_reply(%{"confidence" => 1.5}),
+            :omit
+          ]) do
+      assert {{:error, %AshAcceptance.Judge.Stop{}}, nil} = judged("DOC-4/AC-#{n}", reply)
+    end
+  end
+
+  test "a verdict entry recorded with no confidence still records and reads back" do
+    {:ok, conf} = Ledger.configure(resource: Judgment)
+
+    entry = %{
+      "question_id" => "ash_acceptance:DOC-5/AC-1#judged",
+      "question_hash" => "h",
+      "question_version" => 1,
+      "family" => "ash_acceptance",
+      "subject_type" => "criterion",
+      "subject_id" => "DOC-5/AC-1",
+      "predicate_id" => "judged",
+      "answer_kind" => "verdict",
+      "value" => "supports",
+      "confidence" => nil,
+      "reason" => "the instrument answered supports (confidence 0.9)",
+      "cited_ids" => ["A1"],
+      "atom_ids" => ["A1"],
+      "state_digest" => "d",
+      "profile" => "generative",
+      "band" => "review",
+      "run_ids" => ["r1"]
+    }
+
+    assert :ok = Ledger.record(conf, entry)
+    row = verdict_row("DOC-5/AC-1")
+    assert row.value == "supports"
+    assert row.confidence == nil
+    assert row.state_ref["band"] == "review"
   end
 
   test "a create the ledger refuses is an error, never :ok" do

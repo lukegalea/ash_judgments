@@ -134,7 +134,7 @@ defmodule AshJudgments.MixProject do
       # use ash_journeys itself.
       {:ash_journeys,
        github: "lukegalea/ash_journeys",
-       ref: "2355fde3293a3166e0458e66ae5e2e68fde47bc4",
+       ref: "1554c7e9df32fef5c69bc28b09669fdc03d26286",
        only: [:dev, :test],
        override: true},
 
