@@ -18,6 +18,8 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ### Bug Fixes:
 
+- An extraction question's recorded answer is given back on a cache hit, a replay and a shadow run. Each crashed with a `MatchError`. The ledger does not record whether an extraction with no value was `not_found` or `ambiguous`, so such a row is not given back as either: live asks the instrument again, and replay and shadow answer `%AshJudgments.Cache.NotRebuildable{}`. A shadow run whose candidate fails answers that error, where it crashed.
+
 - `AshJudgments.Acceptance`'s verdict asks for its citations, as the registry's judge does. It called upstream evaluate directly, so on a schema-driven serve every verdict came back with an empty `cited_ids` and the acceptance cascade read it as `insufficient`. A reply that leaves a companion question unanswered is `{:error, {:bad_response, _}}`. A host test that stands in for the judge's wire (`req_llm:`) has to answer the companion choices too (`bears` or `does_not_bear`).
 
 ### Features:

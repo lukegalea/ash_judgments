@@ -60,6 +60,21 @@ defmodule AshJudgments.Cache do
     end
   end
 
+  defmodule NotRebuildable do
+    @moduledoc """
+    A recorded observation that does not hold enough to give its answer back.
+    An extraction's row does not say whether an answer with no value was
+    `not_found` or `ambiguous`, so neither is claimed. Live mode asks the
+    instrument again; replay and shadow answer this error.
+    """
+
+    use Splode.Error, fields: [:question_id, :observation_id, :reason], class: :unknown
+
+    def message(%{question_id: question_id, observation_id: id, reason: reason}) do
+      "observation #{id} of question #{question_id} cannot be given back as an answer: #{reason}"
+    end
+  end
+
   defmodule PinMismatch do
     @moduledoc """
     The runtime answered with a different model than the pinned
@@ -154,6 +169,8 @@ defmodule AshJudgments.Cache do
   Rebuilds the typed answer from a recorded observation, for cache hits
   and replays. The question supplies the declared type and (for a Score)
   the ordered levels the distribution indexes into.
+
+  `{:error, %NotRebuildable{}}` when the row does not hold the answer.
   """
   @spec rebuild_answer(term(), AshJudgments.Registry.Question.t()) ::
           {:ok, term()} | {:error, term()}
@@ -201,8 +218,11 @@ defmodule AshJudgments.Cache do
            source_ids: record.atom_ids || []
          )}
 
+      :extraction ->
+        rebuild_extraction(record, question)
+
       other ->
-        {:error, "cannot rebuild answer of kind #{inspect(other)}"}
+        not_rebuildable(record, question, "its kind is #{inspect(other)}")
     end
   end
 
@@ -259,6 +279,40 @@ defmodule AshJudgments.Cache do
     |> List.last()
     |> Macro.underscore()
     |> String.to_existing_atom()
+  end
+
+  # A value was recorded only of a `found` extraction. Without one the row
+  # does not say which of the other two statuses the instrument answered.
+  defp rebuild_extraction(%{value: nil} = record, question) do
+    not_rebuildable(
+      record,
+      question,
+      "an extraction with no value was not_found or ambiguous, and the ledger does not record which"
+    )
+  end
+
+  defp rebuild_extraction(record, question) do
+    case AshJudgments.Evaluate.Extraction.load_value(record.value, question.constraints) do
+      {:ok, value} ->
+        {:ok,
+         struct(AshJudgments.Evaluate.Extraction,
+           status: :found,
+           value: value,
+           source_ids: record.atom_ids || []
+         )}
+
+      :error ->
+        not_rebuildable(record, question, "its value is not of the declared type")
+    end
+  end
+
+  defp not_rebuildable(record, question, reason) do
+    {:error,
+     NotRebuildable.exception(
+       question_id: question.question_id,
+       observation_id: record.id,
+       reason: reason
+     )}
   end
 
   defp value_of(answer) when is_struct(answer), do: Map.get(answer, :value)
