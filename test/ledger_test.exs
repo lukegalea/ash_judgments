@@ -91,6 +91,49 @@ defmodule AshJudgments.LedgerTest do
       assert %DateTime{} = judgment.recorded_at
     end
 
+    test "the row says where its profile runs, and nothing when that is not known" do
+      ScopedEnv.Test.put_env(:ash_judgments, :profiles, [
+        [
+          name: :local,
+          model: "m",
+          api_key: {:system, "JUDGE_API_KEY", "local"},
+          residency: :in_cluster,
+          region: :ca
+        ],
+        [
+          name: :hosted,
+          model: "m",
+          api_key: {:system, "TYPESAFE_API_KEY"},
+          residency: :sub_processor,
+          region: :ca
+        ]
+      ])
+
+      residency = fn profile ->
+        Record.observation_inputs_for_test(
+          %{
+            question_id: "judgment:v0:Probe#judgments/relevant",
+            question_hash: "sha256:" <> String.duplicate("d", 64),
+            version: 1,
+            family: :notes,
+            type: AshAi.Evaluate.Noul,
+            constraints: [],
+            profile: profile
+          },
+          %AshAi.Evaluate.Noul{probability: 0.9},
+          %{judgments: %{}},
+          %{state: %{"t" => "x"}, mode: :live, key_inputs: %{}}
+        ).residency
+      end
+
+      assert residency.(:local) == :in_cluster
+      assert residency.(:hosted) == :sub_processor
+      assert residency.(fn _input, _context -> "provider:m" end) == nil
+
+      # Nil is stored: the column's default does not claim in-cluster for it.
+      refute record!(residency: nil).residency
+    end
+
     test "derived fields are PURE: the same inputs give the same digests" do
       # The replay-safety property at unit scale (the integration proof is
       # the AshEvents replay below): record/delete/record the same inputs
