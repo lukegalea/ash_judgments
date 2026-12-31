@@ -48,6 +48,11 @@ Facts: stdout is pure JSON (parse it; don't eyeball); first invocation pays mix-
   detail ever enters this repository.
 - No novelty claims in prose; no product or customer names.
 
+`scripts/check-usage-rules` also fails when a change to what `lib/` offers its callers
+(functions, options, actions, tasks, refusals) leaves `usage-rules.md` as it was. Update
+the rules in the same pull request; only when callers need no new rule, end the commit
+message with `Usage-rules: unchanged, <why>`.
+
 ## Tests
 
 - Run: `mix test`. The suite needs a PostgreSQL for the `:db`-tagged tests (env vars
