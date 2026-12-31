@@ -131,7 +131,7 @@ defmodule AshJudgments.LedgerTest do
       assert residency.(fn _input, _context -> "provider:m" end) == nil
 
       # Nil is stored: the column's default does not claim in-cluster for it.
-      refute record!(%{residency: nil}).residency
+      refute record!(residency: nil).residency
     end
 
     test "derived fields are PURE: the same inputs give the same digests" do
