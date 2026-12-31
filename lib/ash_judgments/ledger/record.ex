@@ -128,7 +128,9 @@ defmodule AshJudgments.Ledger.Record do
       model_digest: key_inputs[:model_digest],
       runtime_version: key_inputs[:runtime_version],
       profile: profile_name(question.profile),
-      residency: residency(question, refs),
+      # Of the profile that answered. nil for a resolver function, which
+      # does not say where it sent the call: not known is not in-cluster.
+      residency: AshJudgments.Telemetry.residency_for(question.profile),
       latency_us: timing[:latency_us],
       shadow_of: timing[:shadow_of],
       mode: timing[:mode] || mode(judge_context),
@@ -286,14 +288,6 @@ defmodule AshJudgments.Ledger.Record do
   defp profile_name(name) when is_atom(name), do: Atom.to_string(name)
   defp profile_name(name) when is_binary(name), do: name
   defp profile_name(_resolver), do: "custom"
-
-  defp residency(question, _refs) do
-    # RFC rev 4 derives residency from zones and drops the stored field;
-    # the ticket's frozen field list keeps it. `in_cluster` is the only
-    # posture this package knows (DEC-HOSTED: no out-of-zone instrument).
-    _ = question
-    :in_cluster
-  end
 
   defp mode(judge_context), do: judge_context[:judgments][:mode] || :live
 

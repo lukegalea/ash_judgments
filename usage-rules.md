@@ -85,7 +85,9 @@ must not.
   is `DigestUnavailable`, never a fallback to the model name, and ledger rows mark the
   digest `model_digest_kind: :behavioural`. A host ledger on the fragment needs the
   nullable `model_digest_kind` column.
-- Every profile carries its residency (`in_cluster` | `sub_processor`). Host code
+- Every profile carries its residency (`in_cluster` | `sub_processor`), and the ledger row
+  records it: nil when a question's profile is a resolver function, which does not say. Rows
+  written before this was recorded all say `in_cluster`: read theirs off `profile`. Host code
   implements the residency policy; a `sub_processor` call is a disclosure — one ledger
   row and one span, with `ai.disclosure=true` — and a tenant opt-out is honoured next to
   the client, not in a dashboard afterwards. The default posture denies sub-processor
