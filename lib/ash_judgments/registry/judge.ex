@@ -189,8 +189,10 @@ defmodule AshJudgments.Registry.Judge do
   end
 
   defp dispatch_mode(:shadow, call, hash) do
-    {:ok, answer, ids} = shadow(call, hash)
-    {:ok, answer, ids}
+    case shadow(call, hash) do
+      {:ok, answer, ids} -> {:ok, answer, ids}
+      {:error, error} -> {:error, error, []}
+    end
   end
 
   defp dispatch_mode(_mode, call, hash) do
@@ -214,13 +216,13 @@ defmodule AshJudgments.Registry.Judge do
     ledger = ledger_resource()
 
     with {:ok, model_spec} <- resolve_model(question, input, ctx) do
-      case ledger && Cache.lookup_live(ledger, Ledger.cache_key(key_inputs), ttl_for(question)) do
-        nil ->
-          miss(Map.put(call, :model_spec, model_spec), wire_question_hash)
+      record =
+        ledger && Cache.lookup_live(ledger, Ledger.cache_key(key_inputs), ttl_for(question))
 
-        record ->
+      # A row that cannot give its answer back is a miss: the instrument is asked.
+      case record && Cache.rebuild_answer(record, question) do
+        {:ok, answer} ->
           mark_cache_hit()
-          {:ok, answer} = Cache.rebuild_answer(record, question)
 
           Telemetry.cache_hit(%{
             question_id: question.question_id,
@@ -239,6 +241,9 @@ defmodule AshJudgments.Registry.Judge do
           # A cache hit writes no observation: the caller references the
           # existing one (§6.3).
           {:ok, answer, [record.id]}
+
+        _no_answer ->
+          miss(Map.put(call, :model_spec, model_spec), wire_question_hash)
       end
     end
   end
@@ -324,8 +329,7 @@ defmodule AshJudgments.Registry.Judge do
          )}
 
       record ->
-        {:ok, answer} = Cache.rebuild_answer(record, question)
-        {:ok, answer, []}
+        with {:ok, answer} <- Cache.rebuild_answer(record, question), do: {:ok, answer, []}
     end
   end
 
@@ -360,16 +364,16 @@ defmodule AshJudgments.Registry.Judge do
 
       # The caller receives the live answer when one exists — the
       # candidate's answer lives only in the shadow row.
-      cond do
-        live_record ->
-          {:ok, live_answer} = Cache.rebuild_answer(live_record, question)
-          {:ok, live_answer, []}
-
-        is_struct(shadow_answer) ->
-          {:ok, shadow_answer, []}
-      end
+      with {:ok, answer} <- shadow_reply(live_record, shadow_answer, question),
+           do: {:ok, answer, []}
     end
   end
+
+  defp shadow_reply(nil, shadow_answer, _question) when is_struct(shadow_answer),
+    do: {:ok, shadow_answer}
+
+  defp shadow_reply(live_record, _shadow_answer, question),
+    do: Cache.rebuild_answer(live_record, question)
 
   # The candidate call for a shadow run: resolve the candidate's spec,
   # run upstream through the host's judge context, and time it.
@@ -423,10 +427,11 @@ defmodule AshJudgments.Registry.Judge do
   end
 
   defp emit_diff(live_record, shadow_answer, question) do
+    # A row that cannot give its answer back has no value to compare, as no row has.
     live_answer =
-      if live_record do
-        {:ok, answer} = Cache.rebuild_answer(live_record, question)
-        answer
+      case live_record && Cache.rebuild_answer(live_record, question) do
+        {:ok, answer} -> answer
+        _no_answer -> nil
       end
 
     diff = Cache.diff(live_answer, shadow_answer)

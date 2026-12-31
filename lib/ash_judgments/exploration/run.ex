@@ -194,16 +194,14 @@ defmodule AshJudgments.Exploration.Run do
       zone_id: Ledger.region!()
     }
 
-    case env.ttl && env.ledger &&
-           Cache.lookup_live(env.ledger, Ledger.cache_key(key_inputs), env.ttl) do
-      nil ->
-        miss(subject, subject_type, subject_id, state, key_inputs, env)
+    record =
+      env.ttl && env.ledger &&
+        Cache.lookup_live(env.ledger, Ledger.cache_key(key_inputs), env.ttl)
 
-      record ->
+    case record && Cache.rebuild_answer(record, exploratory_question(env)) do
+      {:ok, answer} ->
         # A cache hit writes no observation (§6.3) — the caller references
         # the existing one, and it does not count as an invocation (§4.4).
-        {:ok, answer} = Cache.rebuild_answer(record, exploratory_question(env))
-
         %{
           subject_type: subject_type,
           subject_id: subject_id,
@@ -211,6 +209,9 @@ defmodule AshJudgments.Exploration.Run do
           observation_id: record.id,
           cache_hit?: true
         }
+
+      _no_answer ->
+        miss(subject, subject_type, subject_id, state, key_inputs, env)
     end
   end
 

@@ -248,12 +248,7 @@ defmodule AshJudgments.Ledger.Record do
   defp present(value, :evidence), do: to_string(value)
   defp present(value, :score), do: decimal_string(value)
 
-  # An extraction's cast value: binaries ride as-is (a string extraction is
-  # its own collapsed value); composites store as their JSON text — the
-  # §7.4 fact chain reads it back through the facts table's scalar-JSON
-  # discipline.
-  defp present(value, :extraction) when is_binary(value), do: value
-  defp present(value, :extraction), do: Jason.encode!(value)
+  defp present(value, :extraction), do: AshJudgments.Evaluate.Extraction.dump_value(value)
   defp present(value, _kind), do: to_string(value)
 
   defp decimal(nil), do: nil
