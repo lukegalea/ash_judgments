@@ -364,16 +364,16 @@ defmodule AshJudgments.Registry.Judge do
 
       # The caller receives the live answer when one exists — the
       # candidate's answer lives only in the shadow row.
-      cond do
-        live_record ->
-          with {:ok, live_answer} <- Cache.rebuild_answer(live_record, question),
-               do: {:ok, live_answer, []}
-
-        is_struct(shadow_answer) ->
-          {:ok, shadow_answer, []}
-      end
+      with {:ok, answer} <- shadow_reply(live_record, shadow_answer, question),
+           do: {:ok, answer, []}
     end
   end
+
+  defp shadow_reply(nil, shadow_answer, _question) when is_struct(shadow_answer),
+    do: {:ok, shadow_answer}
+
+  defp shadow_reply(live_record, _shadow_answer, question),
+    do: Cache.rebuild_answer(live_record, question)
 
   # The candidate call for a shadow run: resolve the candidate's spec,
   # run upstream through the host's judge context, and time it.
