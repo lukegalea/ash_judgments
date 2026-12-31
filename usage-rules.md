@@ -38,7 +38,9 @@ is a *new* observation.
   silently rewrite history.
 - The cache/replay modes read the ledger. `:replay` answers only from recorded rows and
   errors on a miss — a replayed answer that disagrees with the original is worse than no
-  answer.
+  answer. An extraction recorded with no value cannot be given back, because the ledger does
+  not say whether it was `not_found` or `ambiguous`: replay and shadow answer
+  `AshJudgments.Cache.NotRebuildable`, and live asks the instrument again.
 
 ### 3. Never in a check, never a grant
 

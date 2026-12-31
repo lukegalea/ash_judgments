@@ -2,6 +2,36 @@
 #
 # SPDX-License-Identifier: LicenseRef-Individual-Use-1.0
 
+defmodule AshJudgments.ExtractionTest.Domain do
+  @moduledoc false
+  use Ash.Domain, validate_config_inclusion?: false
+
+  resources do
+    allow_unregistered? true
+  end
+end
+
+defmodule AshJudgments.ExtractionTest.Deadline do
+  @moduledoc false
+  use Ash.Resource,
+    domain: AshJudgments.ExtractionTest.Domain,
+    extensions: [AshAi, AshJudgments.Registry]
+
+  judgments do
+    question :deadline do
+      type AshJudgments.Evaluate.Extraction
+      instructions("extract the deadline")
+      version(1)
+      family(:contract_extraction)
+      profile(:test_local)
+      state_projection(AshJudgments.Test.Projections.NoteText)
+      state_shape(%{"text" => "string"})
+      ttl(3600)
+      constraints of: :string, source_enum: ["a01"]
+    end
+  end
+end
+
 defmodule AshJudgments.ExtractionTest do
   @moduledoc """
   The extraction answer type: scalar and composite round-trips, the
@@ -16,6 +46,7 @@ defmodule AshJudgments.ExtractionTest do
   import AshJudgments.Test.ProfileHelpers
 
   alias AshJudgments.Evaluate.Extraction
+  alias AshJudgments.ExtractionTest.Deadline
   alias AshJudgments.Registry.Canonical
 
   @obs "eeeeeeee-1111-4111-8111-111111111111"
@@ -330,6 +361,76 @@ defmodule AshJudgments.ExtractionTest do
         )
 
       assert inputs[:value] == ~s({"from":1,"to":2})
+    end
+  end
+
+  describe "an answer given back from the ledger" do
+    @deadline_call %{judgments: %{req_llm: AshJudgments.Test.FakeReqLLM}}
+
+    defp judge_deadline(mode) do
+      Deadline
+      |> Ash.ActionInput.for_action(:judge_deadline, %{"input" => %{"text" => "by Friday"}})
+      |> Ash.run_action(context: put_in(@deadline_call, [:judgments, :mode], mode))
+    end
+
+    defp rows, do: Ash.read!(AshJudgments.Test.Judgment)
+
+    test "a cache hit, a replay and a shadow run give the recorded answer" do
+      assert {:ok, %Extraction{status: :found, value: "synthetic"} = answer} =
+               judge_deadline(:live)
+
+      assert_received {:judge_call, _, _, _}
+
+      assert {:ok, ^answer} = judge_deadline(:live)
+      assert {:ok, ^answer} = judge_deadline(:replay)
+      refute_received {:judge_call, _, _, _}
+      assert length(rows()) == 1
+
+      assert {:ok, ^answer} = judge_deadline(:shadow)
+    end
+
+    test "a row with no value does not say its status: live asks again, the others say so" do
+      assert {:ok, %Extraction{}} = judge_deadline(:live)
+      assert_received {:judge_call, _, _, _}
+      AshJudgments.TestRepo.query!("UPDATE test_judgments SET value = NULL")
+
+      assert {:error, error} = judge_deadline(:replay)
+      assert Exception.message(error) =~ "not_found or ambiguous"
+      refute_received {:judge_call, _, _, _}
+
+      assert {:error, error} = judge_deadline(:shadow)
+      assert Exception.message(error) =~ "not_found or ambiguous"
+      assert_received {:judge_call, _, _, _}
+
+      assert {:ok, %Extraction{status: :found}} = judge_deadline(:live)
+      assert_received {:judge_call, _, _, _}
+    end
+
+    test "every declared type reads its own stored text" do
+      for {of, value} <- [
+            {:string, "urgent"},
+            {:string, "5"},
+            {:string, ~s("quoted")},
+            {:ci_string, Ash.CiString.new("Urgent")},
+            {:boolean, true},
+            {:boolean, false},
+            {:integer, 5},
+            {:float, 0.5},
+            {:decimal, Decimal.new("80.50")},
+            {:date, ~D[2026-03-01]},
+            {:utc_datetime, ~U[2026-03-01 09:00:00Z]},
+            {:map, %{"a" => [1, "b"]}},
+            {{:array, :integer}, [1, 2]}
+          ] do
+        assert {of, Extraction.load_value(Extraction.dump_value(value), of: of)} ==
+                 {of, {:ok, value}}
+      end
+
+      assert Extraction.load_value(~s("b"), of: :atom, constraints: [one_of: [:a, :b]]) ==
+               {:ok, :b}
+
+      assert Extraction.load_value("not a date", of: :date) == :error
+      assert Extraction.load_value("urgent", nil) == :error
     end
   end
 

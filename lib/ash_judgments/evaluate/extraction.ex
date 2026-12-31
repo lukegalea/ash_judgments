@@ -251,6 +251,40 @@ defmodule AshJudgments.Evaluate.Extraction do
     end
   end
 
+  # A cast value as the ledger's text: binaries ride as-is (a string
+  # extraction is its own collapsed value); everything else stores as its
+  # JSON text — the §7.4 fact chain reads it back through the facts table's
+  # scalar-JSON discipline.
+  @doc false
+  @spec dump_value(term()) :: String.t()
+  def dump_value(value) when is_binary(value), do: value
+  def dump_value(value), do: Jason.encode!(value)
+
+  # The value `dump_value/1` wrote. The text alone does not say which of its
+  # two forms it is ("5" is an integer or a string), so the declared type
+  # reads both and the one that would be written the same way is the value.
+  @doc false
+  @spec load_value(String.t(), keyword() | map() | nil) :: {:ok, term()} | :error
+  def load_value(text, constraints) when is_binary(text) do
+    constraints = Map.new(constraints || [])
+
+    decoded =
+      case Jason.decode(text) do
+        {:ok, decoded} -> [decoded]
+        {:error, _} -> []
+      end
+
+    Enum.find_value([text | decoded], :error, fn form ->
+      with true <- is_map_key(constraints, :of),
+           {:ok, value} when not is_nil(value) <- cast_value(form, :found, constraints),
+           ^text <- dump_value(value) do
+        {:ok, value}
+      else
+        _ -> nil
+      end
+    end)
+  end
+
   defp check_source_ids(source_ids, %{source_enum: enum}) when is_list(enum) and enum != [] do
     outside = Enum.reject(source_ids, &(&1 in enum))
 
