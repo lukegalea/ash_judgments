@@ -12,6 +12,10 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ## [Unreleased]
 
+### Documentation:
+
+- `usage-rules.md` covers declaring an Evidence packet and its citations, and configuring the acceptance judge and its ledger.
+
 ### Bug Fixes:
 
 - `AshJudgments.Acceptance`'s verdict asks for its citations, as the registry's judge does. It called upstream evaluate directly, so on a schema-driven serve every verdict came back with an empty `cited_ids` and the acceptance cascade read it as `insufficient`. A reply that leaves a companion question unanswered is `{:error, {:bad_response, _}}`. A host test that stands in for the judge's wire (`req_llm:`) has to answer the companion choices too (`bears` or `does_not_bear`).
