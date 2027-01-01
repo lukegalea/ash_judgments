@@ -184,7 +184,7 @@ config :ash_acceptance, :judge,
 - `tenant:` on the decider and the verdicter is the tenant your `AshJudgments.ResidencyPolicy`
   is asked about (family `:ash_acceptance`); load one judge per tenant. Without it the
   policy is asked about nil, which should refuse a sub-processor. A policy allows only by
-  answering `true`.
+  answering `true`; one that raises, exits or throws refuses.
 - Admission belongs to the acceptance band table. Its `min_confidence` is the least
   verdict confidence it admits at; below it the verdict goes to a person. Pin an
   `ash_acceptance` commit whose band table has it (this package's `mix.lock` does).

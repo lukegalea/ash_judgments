@@ -243,8 +243,7 @@ if Code.ensure_loaded?(AshAcceptance.Judge.Verdicter) do
     # and its initialized constraints; nothing is declared or registered.
     defp evaluate(conf, type, constraints, state, instructions, criteria) do
       with {:ok, constraints} <- init(type, constraints),
-           {:ok, model} <- model_spec(conf),
-           {:ok, req_llm_opts} <- Profile.req_llm_opts(conf.profile) do
+           {:ok, model, req_llm_opts} <- resolve(conf) do
         opts =
           [
             state: state,
@@ -273,13 +272,25 @@ if Code.ensure_loaded?(AshAcceptance.Judge.Verdicter) do
       end
     end
 
-    # A host policy that raises is a refusal: the decider asks from a linked task,
-    # where a raise would take the caller down. Only the exception's name is given,
-    # since its message is the host's.
-    defp model_spec(conf) do
-      Profile.model_spec(conf.profile, %{}, %{tenant: conf.tenant, family: :ash_acceptance})
+    # The decider asks from a linked task, where a raise, an exit or a throw would
+    # take the caller down, so each is a refusal. This package's own errors about the
+    # profile keep their message. A host policy's error is the host's, so only the
+    # exception's name is given, and nothing of an exit or a throw.
+    defp resolve(%{profile: profile} = conf) do
+      with {:ok, model} <-
+             Profile.model_spec(profile, %{}, %{tenant: conf.tenant, family: :ash_acceptance}),
+           {:ok, req_llm_opts} <- Profile.req_llm_opts(profile) do
+        {:ok, model, req_llm_opts}
+      end
     rescue
-      error -> {:error, "resolving the profile raised #{inspect(error.__struct__)}"}
+      error in [Profile.FloatingAlias, Profile.MissingEnv, Profile.MissingPin] ->
+        {:error, "resolving profile #{profile.name}: #{Exception.message(error)}"}
+
+      error ->
+        {:error, "resolving profile #{profile.name} raised #{inspect(error.__struct__)}"}
+    catch
+      :exit, _reason -> {:error, "resolving profile #{profile.name} exited"}
+      :throw, _value -> {:error, "resolving profile #{profile.name} threw"}
     end
 
     defp init(type, constraints) do

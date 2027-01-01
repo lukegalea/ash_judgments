@@ -191,6 +191,8 @@ defmodule AshJudgments.AcceptanceTest do
           "opted-in" -> true
           "unreadable" -> {:error, :no_answer}
           "raises" -> raise "http://127.0.0.1:9/v1 refused"
+          "exits" -> exit({:timeout, "http://127.0.0.1:9/v1"})
+          "throws" -> throw("http://127.0.0.1:9/v1")
           _other -> false
         end
       end
@@ -233,7 +235,9 @@ defmodule AshJudgments.AcceptanceTest do
             [tenant: nil],
             [tenant: "unknown"],
             [tenant: "unreadable"],
-            [tenant: "raises"]
+            [tenant: "raises"],
+            [tenant: "exits"],
+            [tenant: "throws"]
           ] do
         for answer <- both_stages(opts) do
           assert {:error, {:invalid_config, detail}} = answer
@@ -242,6 +246,27 @@ defmodule AshJudgments.AcceptanceTest do
 
         tenant = opts[:tenant]
         assert_received {:policy_asked, ^tenant, :sub_processor, :ash_acceptance}
+        refute_received {:acceptance_call, _model, _state, _questions}
+      end
+    end
+
+    test "a mistake in the profile is an error that names the profile and the mistake" do
+      hosted = hd(ScopedEnv.get_env(:ash_judgments, :profiles))
+
+      for {attrs, mistake} <- [
+            {[pin: :required], "without a digest"},
+            {[pin: :required, model: "test-latest", digest: "sha256:aaaa"], "test-latest"},
+            {[base_url: {:system, "JUDGE_URL_UNSET"}], "JUDGE_URL_UNSET"},
+            {[api_key: {:system, "JUDGE_KEY_UNSET"}], "JUDGE_KEY_UNSET"}
+          ] do
+        put_stack_env(:profiles, [Keyword.merge(hosted, attrs)])
+
+        for answer <- both_stages(tenant: "opted-in") do
+          assert {:error, {:invalid_config, detail}} = answer
+          assert detail =~ "hosted"
+          assert detail =~ mistake
+        end
+
         refute_received {:acceptance_call, _model, _state, _questions}
       end
     end
