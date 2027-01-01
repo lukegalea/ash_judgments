@@ -89,6 +89,34 @@ defmodule AshJudgments.Registry.Judge do
   `AshJudgments.Cache.ReplayMiss`.
   """
   def judge_and_record(question, input, ctx, context, opts) do
+    case check_source_enum(question) do
+      :ok -> do_judge_and_record(question, input, ctx, context, opts)
+      {:error, error} -> {:error, error, []}
+    end
+  end
+
+  # `source_enum_from` asks for cited ids to be checked. When the attribute
+  # gave the transformer no values there is nothing to check them against, and
+  # the answer types would accept any id, so the question is not asked.
+  defp check_source_enum(%{type: type, source_enum_from: {resource, attribute}} = question)
+       when type in [AshJudgments.Evaluate.Extraction, AshJudgments.Evaluate.Evidence] do
+    case question.constraints[:source_enum] do
+      [_ | _] ->
+        :ok
+
+      _none ->
+        {:error,
+         ArgumentError.exception(
+           "question #{inspect(question.name)} narrows its source ids by " <>
+             "#{inspect(resource)}.#{attribute}, which declares neither one_of nor an " <>
+             "Ash.Type.Enum, so the ids an answer cites could not be checked"
+         )}
+    end
+  end
+
+  defp check_source_enum(_question), do: :ok
+
+  defp do_judge_and_record(question, input, ctx, context, opts) do
     matrix? = Keyword.get(opts, :matrix?, false)
     mode = Cache.resolve_mode(ctx[:judgments] || %{})
     state = state_for(question, input)

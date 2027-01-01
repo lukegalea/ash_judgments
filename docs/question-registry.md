@@ -200,7 +200,7 @@ the affected resources recompile (the transformer declares it an
 | `criteria` | map \| list | — | per-option descriptions; in the hash |
 | `constraints` | keyword | `[]` | `of:` for Choice, `levels:` for Score, `of:` (required) + `source_enum:` for Extraction, `wrong_scope:` + `source_enum:` for Evidence |
 | `options_from` | `{Resource, :attribute}` | — | Choice options from the attribute's constraint |
-| `source_enum_from` | `{Resource, :attribute}` | — | Extraction source_ids narrowed to the packet's atom ids (required for an Extraction, or explicit `source_enum:`) |
+| `source_enum_from` | `{Resource, :attribute}` | — | Extraction or Evidence source_ids narrowed to that attribute's values (required for an Extraction, or explicit `source_enum:`); the judge refuses a question whose attribute has no `one_of` or enum values |
 | `abstain_option` | atom | `:insufficient` | appended to Choice options |
 | `version` | pos integer | required | monotonic per question id |
 | `family` | atom | required | calibration grouping (law 5); outside the hash |

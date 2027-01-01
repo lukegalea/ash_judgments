@@ -48,7 +48,7 @@ defmodule AshJudgments.Registry.Dsl do
     source_enum_from: [
       type: {:tuple, [{:spark, Ash.Resource}, :atom]},
       doc:
-        "`{Resource, :attribute}` — Extraction source_ids narrowed to that attribute's values at compile time (the packet's atom ids; `options_from`'s sibling). One of this or `constraints source_enum:` is REQUIRED for an Extraction."
+        "`{Resource, :attribute}` — Extraction or Evidence source_ids narrowed to that attribute's `one_of` or `Ash.Type.Enum` values, as strings, at compile time (the packet's atom ids; `options_from`'s sibling). A `constraints source_enum:` list with an id outside them is a compile error. An attribute with no such values (a uuid) cannot narrow: the generated judge actions refuse the question, and only a host that narrows per call and records through the ledger itself can use it. One of the two is REQUIRED for an Extraction."
     ],
     abstain_option: [
       type: :atom,
