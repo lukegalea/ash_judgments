@@ -46,6 +46,16 @@ if Code.ensure_loaded?(AshAcceptance.Judge.Verdicter) do
     Text only: a figure's transcription is in its atom's text, and the image is not
     sent (the evidence type has no image channel).
 
+    ## Identity
+
+    `identity/1` names the model, the runtime and the model digest every verdict
+    records. The digest is the profile's `digest`, read from the environment when it
+    is `{:system, var}`, or what its `digest_source` computes, checked against the
+    pin when there is one. A declared digest that cannot be read stops the judge
+    (`:digest_unavailable`, or `:digest_mismatch`); it is nil only for a profile that
+    declares none. Each component asks for itself, so a source runs once for the
+    decider and once for the verdicter, inside the judge's timeout.
+
     ## Recording
 
     `ash_acceptance` writes every decision and verdict to its own ledger before it
@@ -69,6 +79,7 @@ if Code.ensure_loaded?(AshAcceptance.Judge.Verdicter) do
     @behaviour AshAcceptance.Judge.Verdicter
 
     alias AshJudgments.Profile
+    alias AshJudgments.Profile.{Digest, DigestMismatch, DigestUnavailable}
     alias AshJudgments.Registry.Judge.Companion
 
     # The companion wording for a criterion over a shortlist; `{id}` is the atom's.
@@ -122,19 +133,45 @@ if Code.ensure_loaded?(AshAcceptance.Judge.Verdicter) do
 
     @impl AshAcceptance.Judge.Component
     def identity(%{profile: profile}) do
-      digest =
-        case profile.digest do
-          digest when is_binary(digest) -> digest
-          _other -> nil
-        end
-
-      {:ok,
-       %{
-         "model" => to_string(profile.model),
-         "digest" => digest,
-         "runtime" => "ash_judgments:#{profile.name}"
-       }}
+      with {:ok, digest} <- digest(profile) do
+        {:ok,
+         %{
+           "model" => to_string(profile.model),
+           "digest" => digest,
+           "runtime" => "ash_judgments:#{profile.name}"
+         }}
+      end
     end
+
+    # The digest the verdicts record. nil only for a profile that declares none:
+    # a declared one that cannot be read is an error, or two model builds would
+    # be recorded as the same judge.
+    defp digest(%Profile{digest_source: nil} = profile), do: pin(profile)
+
+    defp digest(%Profile{} = profile) do
+      with {:ok, _pin} <- pin(profile),
+           {:ok, computed} <- Digest.fetch(profile),
+           :ok <- Digest.verify(profile, computed) do
+        {:ok, computed}
+      else
+        {:error, %DigestUnavailable{} = error} -> {:error, {:digest_unavailable, describe(error)}}
+        {:error, %DigestMismatch{} = error} -> {:error, {:digest_mismatch, describe(error)}}
+        {:error, _reason} = error -> error
+      end
+    end
+
+    defp pin(%Profile{digest: {:system, var}, name: name}) do
+      case String.trim(ScopedEnv.os_env(var) || "") do
+        "" ->
+          {:error,
+           {:digest_unavailable, "#{var}, which holds the digest of profile #{name}, is not set"}}
+
+        digest ->
+          {:ok, digest}
+      end
+    end
+
+    defp pin(%Profile{digest: digest}), do: {:ok, digest}
 
     @impl AshAcceptance.Judge.Decider
     def decide(conf, request, candidates) do
