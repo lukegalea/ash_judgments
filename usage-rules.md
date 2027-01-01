@@ -186,11 +186,13 @@ config :ash_acceptance, :judge,
   `bears` choice per shortlisted atom; `insufficient` cites nothing. At most 64 atoms.
 - A failed call, an unanswered companion, or a confidence that is missing or not a number
   from 0 to 1 is `{:error, {:bad_response, _}}`, never a partial verdict.
+- `tenant:` on the decider and the verdicter is the tenant your `AshJudgments.ResidencyPolicy`
+  is asked about (family `:ash_acceptance`); load one judge per tenant. Without it the
+  policy is asked about nil, which should refuse a sub-processor. A policy allows only by
+  answering `true`; one that raises, exits or throws refuses.
 - Admission belongs to the acceptance band table. Its `min_confidence` is the least
   verdict confidence it admits at; below it the verdict goes to a person. Pin an
   `ash_acceptance` commit whose band table has it (this package's `mix.lock` does).
-- The profile is resolved with no tenant and no family: your residency policy is asked
-  `allow?(nil, residency, nil)`, so a per-tenant opt-in cannot apply here.
 - `AshJudgments.Acceptance.Ledger` records through your ledger's `:record`: decisions as
   `:choice` rows, verdicts as `:evidence` rows. A verdict row's citations are in
   `state_ref["cited_ids"]`, not `atom_ids`. It also takes `tenant:`, `actor:`,

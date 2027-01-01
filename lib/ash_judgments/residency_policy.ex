@@ -18,7 +18,7 @@ defmodule AshJudgments.ResidencyPolicy do
   package calls it from `AshJudgments.Profile.model_spec/3` — in the
   **action path, next to the client**, never inside an Ash policy check
   (law 3) — and a refusal is a structured `ResidencyDenied` error with no
-  call made.
+  call made. Only `true` allows; any other answer is a refusal.
 
   Default posture when the host ships no policy (and the posture hosts
   should keep for tenants with no recorded setting): **deny what leaves
