@@ -62,6 +62,11 @@ if Code.ensure_loaded?(AshAcceptance.Judge.Verdicter) do
     - `profile` (required): the `AshJudgments.Profile` name.
     - `req_llm`: a ReqLLM stand-in module, for tests.
     - `concurrency`: decisions in flight (default 4).
+    - `tenant`: the tenant the host's `AshJudgments.ResidencyPolicy` is asked about,
+      with the family `:ash_acceptance`, before every call. A host that allows a
+      sub-processor per tenant loads one judge per tenant, as for the ledger's
+      `tenant`; give it to the decider and the verdicter both. Without it the policy
+      is asked about `nil`.
     """
 
     @behaviour AshAcceptance.Judge.Component
@@ -111,7 +116,8 @@ if Code.ensure_loaded?(AshAcceptance.Judge.Verdicter) do
                %{
                  profile: profile,
                  req_llm: opts[:req_llm],
-                 concurrency: opts[:concurrency] || 4
+                 concurrency: opts[:concurrency] || 4,
+                 tenant: opts[:tenant]
                }}
 
             {:error, error} ->
@@ -237,7 +243,7 @@ if Code.ensure_loaded?(AshAcceptance.Judge.Verdicter) do
     # and its initialized constraints; nothing is declared or registered.
     defp evaluate(conf, type, constraints, state, instructions, criteria) do
       with {:ok, constraints} <- init(type, constraints),
-           {:ok, model} <- Profile.model_spec(conf.profile, %{}, %{}),
+           {:ok, model} <- model_spec(conf),
            {:ok, req_llm_opts} <- Profile.req_llm_opts(conf.profile) do
         opts =
           [
@@ -265,6 +271,15 @@ if Code.ensure_loaded?(AshAcceptance.Judge.Verdicter) do
         {:error, %{__exception__: true} = error} -> {:error, {:invalid_config, describe(error)}}
         {:error, error} -> {:error, {:invalid_config, describe(error)}}
       end
+    end
+
+    # A host policy that raises is a refusal: the decider asks from a linked task,
+    # where a raise would take the caller down. Only the exception's name is given,
+    # since its message is the host's.
+    defp model_spec(conf) do
+      Profile.model_spec(conf.profile, %{}, %{tenant: conf.tenant, family: :ash_acceptance})
+    rescue
+      error -> {:error, "resolving the profile raised #{inspect(error.__struct__)}"}
     end
 
     defp init(type, constraints) do

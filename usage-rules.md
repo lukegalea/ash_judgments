@@ -168,6 +168,10 @@ config :ash_acceptance, :judge,
   ledger: {AshJudgments.Acceptance.Ledger, resource: MyApp.SystemOne.Judgment}
 ```
 
+- `tenant:` on the decider and the verdicter is the tenant your `AshJudgments.ResidencyPolicy`
+  is asked about (family `:ash_acceptance`); load one judge per tenant. Without it the
+  policy is asked about nil, which should refuse a sub-processor. A policy allows only by
+  answering `true`.
 - `profile:` is required; `concurrency:` (decisions in flight) defaults to 4. Only text
   is sent, never an image.
 - A verdict is `supports | contradicts | insufficient` (`not_applicable` reads as

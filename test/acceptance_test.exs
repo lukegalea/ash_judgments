@@ -59,6 +59,90 @@ defmodule AshJudgments.AcceptanceTest do
              Acceptance.identity(conf)
   end
 
+  describe "the residency policy" do
+    defmodule OptInPolicy do
+      @moduledoc "A sub-processor only for the tenants that opted in; reports what it was asked."
+      @behaviour AshJudgments.ResidencyPolicy
+
+      @impl true
+      def allow?(tenant, residency, family) do
+        test = List.last(Process.get(:"$callers", [])) || self()
+        send(test, {:policy_asked, tenant, residency, family})
+
+        case tenant do
+          "opted-in" -> true
+          "unreadable" -> {:error, :no_answer}
+          "raises" -> raise "http://127.0.0.1:9/v1 refused"
+          _other -> false
+        end
+      end
+    end
+
+    setup do
+      put_stack_env(:residency_policy, OptInPolicy)
+
+      put_stack_env(:profiles, [
+        [
+          name: :hosted,
+          model: "test-model",
+          base_url: {:system, "JUDGE_BASE_URL"},
+          api_key: {:system, "JUDGE_API_KEY", "local"},
+          residency: :sub_processor,
+          region: :ca
+        ]
+      ])
+    end
+
+    defp both_stages(opts) do
+      {:ok, conf} = Acceptance.configure([profile: :hosted, req_llm: @fake] ++ opts)
+
+      [
+        Acceptance.decide(conf, decision_request(), [%{id: "A1", text: "README"}]),
+        Acceptance.verdict(conf, verdict_request())
+      ]
+    end
+
+    test "is asked about the judge's tenant, for both stages" do
+      assert [{:ok, _decisions}, {:ok, _verdict}] = both_stages(tenant: "opted-in")
+
+      for _stage <- [:decide, :verdict],
+          do: assert_received({:policy_asked, "opted-in", :sub_processor, :ash_acceptance})
+    end
+
+    test "refuses a judge with no tenant, an unknown one, and one it cannot answer for" do
+      for opts <- [
+            [],
+            [tenant: nil],
+            [tenant: "unknown"],
+            [tenant: "unreadable"],
+            [tenant: "raises"]
+          ] do
+        for answer <- both_stages(opts) do
+          assert {:error, {:invalid_config, detail}} = answer
+          refute detail =~ "127.0.0.1"
+        end
+
+        tenant = opts[:tenant]
+        assert_received {:policy_asked, ^tenant, :sub_processor, :ash_acceptance}
+        refute_received {:acceptance_call, _model, _state, _questions}
+      end
+    end
+
+    test "a refusal names the tenant in the disclosure telemetry" do
+      handler = "acceptance-residency-#{System.unique_integer([:positive])}"
+      event = [:ash_judgments, :residency, :denied]
+      :telemetry.attach(handler, event, &__MODULE__.forward/4, self())
+      on_exit(fn -> :telemetry.detach(handler) end)
+
+      {:ok, conf} = Acceptance.configure(profile: :hosted, req_llm: @fake, tenant: "unknown")
+      assert {:error, _refused} = Acceptance.verdict(conf, verdict_request())
+
+      assert_received {:telemetry, %{tenant: "unknown", family: :ash_acceptance}}
+    end
+  end
+
+  def forward(_event, _measurements, metadata, test), do: send(test, {:telemetry, metadata})
+
   test "decide answers each candidate with the instrument's distribution, in order", %{
     conf: conf
   } do
