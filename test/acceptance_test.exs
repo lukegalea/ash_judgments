@@ -59,6 +59,85 @@ defmodule AshJudgments.AcceptanceTest do
              Acceptance.identity(conf)
   end
 
+  describe "identity's digest" do
+    @digest "sha256:" <> String.duplicate("a", 64)
+
+    defp identity(profile) do
+      put_stack_env(:profiles, [
+        Keyword.merge(
+          [
+            name: :pinned,
+            model: "test-model",
+            base_url: {:system, "JUDGE_BASE_URL"},
+            api_key: {:system, "JUDGE_API_KEY", "local"},
+            residency: :in_cluster,
+            region: :ca
+          ],
+          profile
+        )
+      ])
+
+      {:ok, conf} = Acceptance.configure(profile: :pinned)
+      Acceptance.identity(conf)
+    end
+
+    test "is the literal pin, or nil for a profile that declares none" do
+      assert {:ok, %{"digest" => @digest}} = identity(digest: @digest)
+      assert {:ok, %{"digest" => nil}} = identity([])
+    end
+
+    test "is read from the variable a {:system, var} pin names, at each call" do
+      for digest <- [@digest, "sha256:" <> String.duplicate("b", 64)] do
+        put_test_env(%{"JUDGE_DIGEST" => digest})
+        assert {:ok, %{"digest" => ^digest}} = identity(digest: {:system, "JUDGE_DIGEST"})
+      end
+    end
+
+    test "is an error when that variable is unset or blank, never a nil two judges would share" do
+      put_test_env(%{"JUDGE_DIGEST_EMPTY" => "", "JUDGE_DIGEST_BLANK" => "  "})
+
+      for var <- ~w(JUDGE_DIGEST_UNSET JUDGE_DIGEST_EMPTY JUDGE_DIGEST_BLANK) do
+        assert {:error, {:digest_unavailable, detail}} = identity(digest: {:system, var})
+        assert detail =~ var
+      end
+    end
+
+    test "is what the digest source computes, checked against the pin" do
+      source = {AshJudgments.Test.DigestSource, result: {:ok, @digest}}
+
+      assert {:ok, %{"digest" => @digest}} = identity(digest_source: source)
+
+      assert {:ok, %{"digest" => @digest}} =
+               identity(digest_source: source, digest: String.slice(@digest, 0, 20))
+
+      assert {:error, {:digest_mismatch, _detail}} =
+               identity(digest_source: source, digest: "sha256:" <> String.duplicate("c", 64))
+    end
+
+    test "is an error when the source cannot compute, and names no endpoint" do
+      for opts <- [
+            [result: {:error, "http://127.0.0.1:9/v1 refused"}],
+            [result: {:ok, ""}],
+            [result: :unexpected],
+            [raise: "http://127.0.0.1:9/v1 refused"]
+          ] do
+        assert {:error, {:digest_unavailable, detail}} =
+                 identity(digest_source: {AshJudgments.Test.DigestSource, opts})
+
+        refute detail =~ "127.0.0.1"
+      end
+    end
+
+    test "an unset pin is an error before the source is asked" do
+      source = {AshJudgments.Test.DigestSource, result: {:ok, @digest}, notify: self()}
+
+      assert {:error, {:digest_unavailable, _detail}} =
+               identity(digest_source: source, digest: {:system, "JUDGE_DIGEST_UNSET"})
+
+      refute_received {:digest_source_called, _name, _opts}
+    end
+  end
+
   test "decide answers each candidate with the instrument's distribution, in order", %{
     conf: conf
   } do

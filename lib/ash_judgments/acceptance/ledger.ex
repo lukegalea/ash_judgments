@@ -49,6 +49,12 @@ if Code.ensure_loaded?(AshAcceptance.Ledger) do
     - `model_spec_requested` is the entry's model, or its runtime when it names no
       model.
     - `run_id` is the entry's run ids, comma-joined.
+    - `model_digest_kind` is `:behavioural` when the entry's runtime names a profile
+      of this package whose digest a `digest_source` computed, as on a row the
+      registry's judge writes, and is otherwise left out: a weights digest. The kind
+      is read from the profile in `config :ash_judgments, :profiles`; an entry with a
+      digest whose profile is not there raises `AshJudgments.Profile.ProfileNotFound`,
+      since a row that said nothing would claim a weights digest.
     - `state_ref` keeps what the fragment has no column for: the verdict's
       `reason` and `cited_ids`, the acceptance `band` and `band_table_version`, the
       `prompt_version`, the `tree`, the `locale` and every run id.
@@ -59,6 +65,9 @@ if Code.ensure_loaded?(AshAcceptance.Ledger) do
     """
 
     @behaviour AshAcceptance.Ledger
+
+    alias AshJudgments.Profile
+    alias AshJudgments.Profile.{Digest, ProfileNotFound}
 
     @state_ref_keys ~w(reason cited_ids band band_table_version prompt_version tree locale run_ids)
 
@@ -102,7 +111,8 @@ if Code.ensure_loaded?(AshAcceptance.Ledger) do
     end
 
     @doc """
-    The `:record` inputs for an acceptance entry. Pure: what `record/2` sends.
+    The `:record` inputs for an acceptance entry: what `record/2` sends. Writes
+    nothing; the digest's kind is read from the configured profile.
     """
     @spec inputs(map(), map()) :: map()
     def inputs(entry, conf \\ %{}) do
@@ -128,6 +138,7 @@ if Code.ensure_loaded?(AshAcceptance.Ledger) do
         profile: entry["profile"] || "custom",
         run_id: run_id(entry["run_ids"])
       }
+      |> Map.merge(digest_kind(entry["model_digest"], entry["runtime_version"]))
       |> then(fn inputs ->
         case conf[:residency] do
           nil -> inputs
@@ -145,6 +156,23 @@ if Code.ensure_loaded?(AshAcceptance.Ledger) do
         end
       end)
     end
+
+    # The entry has no field for the kind, but its runtime names the profile
+    # (`AshJudgments.Acceptance.identity/1`). Only a behavioural digest passes the
+    # key, so a host ledger without the column keeps working for the others.
+    defp digest_kind(digest, "ash_judgments:" <> name) when is_binary(digest) do
+      case Enum.find(Profile.registry(), &(to_string(&1.name) == name)) do
+        nil ->
+          raise ProfileNotFound, name: name
+
+        profile ->
+          if Digest.kind(profile) == :behavioural,
+            do: %{model_digest_kind: :behavioural},
+            else: %{}
+      end
+    end
+
+    defp digest_kind(_digest, _runtime), do: %{}
 
     defp answer_kind("decision"), do: :choice
     defp answer_kind("verdict"), do: :evidence

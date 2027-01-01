@@ -160,7 +160,9 @@ defmodule AshJudgments.Profile do
         :ok
 
       digest when is_binary(digest) ->
-        if digest == "", do: {:error, "digest cannot be an empty string"}, else: :ok
+        if String.trim(digest) == "",
+          do: {:error, "digest cannot be an empty or blank string"},
+          else: :ok
 
       _ ->
         {:error, "expected a digest string or {:system, var}, got #{inspect(value)}"}
