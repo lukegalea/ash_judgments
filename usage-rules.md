@@ -176,7 +176,9 @@ config :ash_acceptance, :judge,
 
 - Every verdict records the profile's model digest: `digest:` (a literal or `{:system,
   var}`), or what `digest_source:` computes. A declared digest that cannot be read, or
-  that is not the pin, stops the judge; a profile that declares none records nil.
+  that is not the pin, stops the judge; a profile that declares none records nil. A
+  computed digest's rows carry `model_digest_kind: :behavioural`, so a host ledger needs
+  that column before its judge uses a `digest_source:`.
 - `profile:` is required; `concurrency:` (decisions in flight) defaults to 4. Only text
   is sent, never an image.
 - A verdict is `supports | contradicts | insufficient` (`not_applicable` reads as

@@ -182,6 +182,76 @@ defmodule AshJudgments.AcceptanceLedgerTest do
     end
   end
 
+  describe "the kind of the digest a row records" do
+    @digest "sha256:" <> String.duplicate("a", 64)
+
+    # The decision and the verdict row of a criterion judged by a profile that
+    # declares `attrs`.
+    defp rows_of(id, attrs) do
+      put_stack_env(:profiles, [
+        Keyword.merge(
+          [
+            name: :test_local,
+            model: "test-model",
+            base_url: {:system, "JUDGE_BASE_URL"},
+            api_key: {:system, "JUDGE_API_KEY", "local"},
+            residency: :in_cluster,
+            region: :ca
+          ],
+          attrs
+        )
+      ])
+
+      assert {{:ok, _answer}, _verdict} = judged(id, verdict_reply(%{"confidence" => 0.9}))
+
+      rows =
+        Judgment
+        |> Ash.Query.filter(subject_id == ^id)
+        |> Ash.read!(authorize?: false)
+
+      assert MapSet.new(rows, & &1.answer_kind) == MapSet.new([:choice, :evidence])
+      rows
+    end
+
+    test "is behavioural when a digest source computed it, pinned or not" do
+      source = {AshJudgments.Test.DigestSource, result: {:ok, @digest}}
+
+      for {attrs, id} <- [
+            {[digest_source: source], "DOC-6/AC-1"},
+            {[digest_source: source, digest: @digest], "DOC-6/AC-2"}
+          ],
+          row <- rows_of(id, attrs) do
+        assert row.model_digest == @digest
+        assert row.model_digest_kind == :behavioural
+      end
+    end
+
+    test "is not claimed for a weights digest, or for no digest" do
+      for {attrs, digest, id} <- [
+            {[digest: @digest], @digest, "DOC-7/AC-1"},
+            {[], nil, "DOC-7/AC-2"}
+          ],
+          row <- rows_of(id, attrs) do
+        assert row.model_digest == digest
+        assert row.model_digest_kind == nil
+      end
+    end
+  end
+
+  test "a digest whose profile is not configured is refused, never recorded as a weights digest" do
+    entry = %{"model_digest" => "sha256:aaaa", "runtime_version" => "ash_judgments:gone"}
+
+    assert_raise AshJudgments.Profile.ProfileNotFound, ~r/gone/, fn -> Ledger.inputs(entry) end
+
+    # Another component's digest, and an entry with none, need no profile.
+    refute Map.has_key?(
+             Ledger.inputs(%{entry | "runtime_version" => "other"}),
+             :model_digest_kind
+           )
+
+    refute Map.has_key?(Ledger.inputs(%{entry | "model_digest" => nil}), :model_digest_kind)
+  end
+
   test "a verdict entry recorded with no confidence still records and reads back" do
     {:ok, conf} = Ledger.configure(resource: Judgment)
 
