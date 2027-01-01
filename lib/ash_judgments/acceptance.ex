@@ -89,12 +89,13 @@ if Code.ensure_loaded?(AshAcceptance.Judge.Verdicter) do
 
     # Dialyzer narrows Profile.model_spec/3's success typing to its error union
     # (the false-positive shape profile.ex's resolver and the exploration run
-    # carry), so evaluate/6's :ok arm reads as unreachable and everything after it
-    # as uncalled. Silenced at the inference point and its cascade; the
-    # compile-time type checker is the real gate.
+    # carry), so the :ok arms of resolve/1 and evaluate/6 read as unreachable and
+    # everything after them as uncalled. Silenced at the inference point and its
+    # cascade; the compile-time type checker is the real gate.
     @dialyzer [
       {:nowarn_function,
        evaluate: 6,
+       resolve: 1,
        decide_one: 3,
        verdict: 2,
        disposition: 1,
