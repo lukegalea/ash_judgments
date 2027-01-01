@@ -140,7 +140,13 @@ end
 ```
 
 - `source_enum:` is a fixed list of strings, at most 64 (a longer one is an error when
-  the question is judged). `source_enum_from` is for an Extraction; it does nothing here.
+  the question is judged). `source_enum_from {Resource, :attribute}` declares it from that
+  attribute's `one_of` or `Ash.Type.Enum` values instead, here and on an Extraction; an
+  explicit list beside it with an id outside them does not compile. An answer that cites
+  an id outside the list is refused, and nothing is recorded.
+- A `source_enum_from` attribute with no such values (a uuid) cannot narrow, so
+  `judge_<name>` refuses the question before any call. Use it only when your own code
+  narrows per call: cast with `from_answer/2` and that packet's `source_enum:`, then record.
 - The judge then asks, in the same request, one `bears | does_not_bear` choice per atom.
   `source_ids` are the atoms answered `bears`, in the declared order, and are recorded as
   the row's `atom_ids`. A verdict other than `:supports` or `:contradicts` cites nothing.

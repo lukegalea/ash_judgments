@@ -121,9 +121,8 @@ defmodule AshJudgments.Registry.Verifiers.VerifyExtractionSource do
   question with no narrowing at all cannot make that promise, so the
   declaration is refused: name `source_enum_from {Resource, :attribute}`
   (resolved at compile time, `options_from`'s sibling) or an explicit
-  `constraints source_enum:` list. When both are declared, the explicit
-  list must be a subset of the source — the same discipline as the
-  Choice options verifier.
+  `constraints source_enum:` list. When both are declared, the transformer
+  that resolves the source refuses an explicit list that is not a subset.
   """
 
   @moduledoc since: "0.1.0"
@@ -168,26 +167,6 @@ defmodule AshJudgments.Registry.Verifiers.VerifyExtractionSource do
           )
         ]
 
-      source_enum_list?(explicit) and question.source_enum_from != nil ->
-        {resource, attribute_name} = question.source_enum_from
-        source = source_values(resource, attribute_name)
-        overflow = Enum.reject(explicit, &(&1 in source))
-
-        if overflow == [] do
-          []
-        else
-          [
-            Spark.Error.DslError.exception(
-              module: module,
-              path: [:judgments, question.name, :constraints],
-              message:
-                "explicit source ids #{inspect(overflow)} are not in the source constraint " <>
-                  "#{inspect(resource)}.#{attribute_name} (#{inspect(source)}); " <>
-                  "source_ids may only cite what the packet admits"
-            )
-          ]
-        end
-
       true ->
         []
     end
@@ -206,26 +185,6 @@ defmodule AshJudgments.Registry.Verifiers.VerifyExtractionSource do
   defp constraint(_question, _key), do: nil
 
   defp source_enum_list?(list), do: is_list(list) and list != []
-
-  defp source_values(resource, attribute_name) do
-    attribute =
-      Enum.find(Ash.Resource.Info.attributes(resource), &(&1.name == attribute_name))
-
-    cond do
-      attribute == nil ->
-        []
-
-      is_list(attribute.constraints[:one_of]) ->
-        Enum.map(attribute.constraints[:one_of], &to_string/1)
-
-      true ->
-        Code.ensure_loaded!(attribute.type)
-
-        if function_exported?(attribute.type, :values, 0),
-          do: Enum.map(attribute.type.values(), &to_string/1),
-          else: []
-    end
-  end
 end
 
 defmodule AshJudgments.Registry.Verifiers.VerifyOptionsSubset do

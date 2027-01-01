@@ -13,6 +13,11 @@ defmodule AshJudgments.Registry.Transformers do
     :attribute}` (the attribute's `one_of` or `Ash.Type.Enum` values — the
     same constraint that validates the attribute), with the abstain option
     appended for Choice (law 7: abstention is first-class);
+  - **`source_enum`** is resolved from `source_enum_from {Resource,
+    :attribute}` for Extraction and Evidence, as strings, into the
+    question's constraints, which the generated actions and the wire
+    question read. A source that yields no values narrows nothing, and
+    `AshJudgments.Registry.Judge` refuses the question;
   - **`state_contract`** is the digest of the projection's DECLARED
     output shape (the `state_shape` option), or `nil` when none is
     declared (the digest of nothing is `nil`, never the digest of `%{}`);
@@ -73,7 +78,8 @@ defmodule AshJudgments.Registry.Transformers do
   end
 
   defp derive_identity(question, module, dsl_state) do
-    with {:ok, options} <- resolve_options(question, module, dsl_state) do
+    with {:ok, options} <- resolve_options(question, module, dsl_state),
+         {:ok, question} <- narrow_source_ids(question, module, dsl_state) do
       state_contract = Canonical.state_contract(question.state_shape)
       declare_external_resource(module)
 
@@ -205,37 +211,49 @@ defmodule AshJudgments.Registry.Transformers do
       {:error,
        "`of` must be an Ash.Type.Enum, a one_of NewType or a plain list, got #{inspect(of)}"}
 
-  defp options_from_attribute(question, module, dsl_state) do
-    {resource, attribute_name} = question.options_from
+  # The declared guard on cited ids. A source with no values to narrow to (a
+  # uuid, say) leaves the question with no `source_enum`, and the judge refuses
+  # such a question: only a host that narrows per call can use it.
+  defp narrow_source_ids(%{type: type, source_enum_from: {_, _}} = question, module, dsl_state)
+       when type in [AshJudgments.Evaluate.Extraction, AshJudgments.Evaluate.Evidence] do
+    with {:ok, attribute} <- source_attribute(question, :source_enum_from, module, dsl_state) do
+      source = Enum.map(attribute_values(attribute) || [], &to_string/1)
+      explicit = List.wrap(declared_constraint(question, :source_enum))
 
-    # The declaring resource is still being compiled — its attributes
-    # live in the DSL state, not behind its Info module yet.
-    attribute =
-      if resource == module do
-        dsl_state
-        |> Transformer.get_entities([:attributes])
-        |> Enum.find(&(&1.name == attribute_name))
-      else
-        resource |> Ash.Resource.Info.attributes() |> Enum.find(&(&1.name == attribute_name))
+      case Enum.reject(explicit, &(&1 in source)) do
+        [] -> {:ok, put_source_enum(question, if(explicit == [], do: source, else: explicit))}
+        outside -> {:error, outside_source_error(question, outside, source, module)}
       end
+    end
+  end
 
-    cond do
-      is_nil(attribute) ->
-        {:error,
-         dsl_error(
-           module,
-           question.name,
-           :options_from,
-           "the source #{inspect(resource)} has no attribute #{inspect(attribute_name)}"
-         )}
+  defp narrow_source_ids(question, _module, _dsl_state), do: {:ok, question}
 
-      attribute.constraints[:one_of] ->
-        {:ok, attribute.constraints[:one_of]}
+  defp put_source_enum(question, []), do: question
 
-      enum_values(attribute.type) ->
-        {:ok, enum_values(attribute.type)}
+  defp put_source_enum(question, ids),
+    do: %{question | constraints: Keyword.put(question.constraints, :source_enum, ids)}
 
-      true ->
+  defp outside_source_error(question, outside, source, module) do
+    {resource, attribute_name} = question.source_enum_from
+
+    dsl_error(
+      module,
+      question.name,
+      :constraints,
+      "explicit source ids #{inspect(outside)} are not in the source constraint " <>
+        "#{inspect(resource)}.#{attribute_name} (#{inspect(source)}); " <>
+        "source_ids may only cite what the packet admits"
+    )
+  end
+
+  defp options_from_attribute(question, module, dsl_state) do
+    with {:ok, attribute} <- source_attribute(question, :options_from, module, dsl_state) do
+      if values = attribute_values(attribute) do
+        {:ok, values}
+      else
+        {resource, attribute_name} = question.options_from
+
         {:error,
          dsl_error(
            module,
@@ -243,16 +261,49 @@ defmodule AshJudgments.Registry.Transformers do
            :options_from,
            "the source attribute #{inspect(resource)}.#{attribute_name} declares neither one_of nor an Ash.Type.Enum"
          )}
+      end
     end
   end
 
-  defp enum_values(type) do
+  # The attribute that the question's `field` (`{Resource, :attribute}`) names.
+  defp source_attribute(question, field, module, dsl_state) do
+    {resource, attribute_name} = Map.fetch!(question, field)
+
+    # The declaring resource is still being compiled — its attributes
+    # live in the DSL state, not behind its Info module yet.
+    attributes =
+      if resource == module,
+        do: Transformer.get_entities(dsl_state, [:attributes]),
+        else: Ash.Resource.Info.attributes(resource)
+
+    case Enum.find(attributes, &(&1.name == attribute_name)) do
+      nil ->
+        {:error,
+         dsl_error(
+           module,
+           question.name,
+           field,
+           "the source #{inspect(resource)} has no attribute #{inspect(attribute_name)}"
+         )}
+
+      attribute ->
+        {:ok, attribute}
+    end
+  end
+
+  defp attribute_values(attribute),
+    do: attribute.constraints[:one_of] || enum_values(attribute.type)
+
+  defp enum_values(type) when is_atom(type) do
     Code.ensure_loaded!(type)
 
     if function_exported?(type, :values, 0) do
       type.values()
     end
   end
+
+  # An array attribute: it holds a list, so it is not a list of options.
+  defp enum_values(_type), do: nil
 
   ## Generated actions
 
