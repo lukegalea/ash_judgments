@@ -195,7 +195,9 @@ config :ash_acceptance, :judge,
   `ash_acceptance` commit whose band table has it (this package's `mix.lock` does).
 - `AshJudgments.Acceptance.Ledger` records through your ledger's `:record`: decisions as
   `:choice` rows, verdicts as `:evidence` rows. A verdict row's citations are in
-  `state_ref["cited_ids"]`, not `atom_ids`. It also takes `tenant:`, `actor:`,
+  `state_ref["cited_ids"]`, not `atom_ids`. The instrument that answered is in
+  `state_ref["instrument"]`, when the acceptance entry names one; no key means none was
+  named, or the row is older. It also takes `tenant:`, `actor:`,
   `authorize?:` and `residency:`; residency is not read off the profile, so give
   `residency: :sub_processor` when the profile is one.
 

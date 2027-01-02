@@ -57,7 +57,10 @@ if Code.ensure_loaded?(AshAcceptance.Ledger) do
       since a row that said nothing would claim a weights digest.
     - `state_ref` keeps what the fragment has no column for: the verdict's
       `reason` and `cited_ids`, the acceptance `band` and `band_table_version`, the
-      `prompt_version`, the `tree`, the `locale` and every run id.
+      `prompt_version`, the `tree`, the `locale` and every run id. It also keeps the
+      `instrument` that answered when the entry names one. An entry that names none
+      has no such key, and its row and `record_hash` are what they were before the
+      key was kept.
 
     `record/2` answers `:ok` only when the create returned the row: committed,
     unless the caller already holds a transaction on the same repo (the cascade
@@ -69,7 +72,8 @@ if Code.ensure_loaded?(AshAcceptance.Ledger) do
     alias AshJudgments.Profile
     alias AshJudgments.Profile.{Digest, ProfileNotFound}
 
-    @state_ref_keys ~w(reason cited_ids band band_table_version prompt_version tree locale run_ids)
+    @state_ref_keys ~w(reason cited_ids band band_table_version prompt_version tree locale run_ids
+                       instrument)
 
     @impl AshAcceptance.Ledger
     def configure(opts) do
