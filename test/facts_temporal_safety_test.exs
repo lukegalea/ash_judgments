@@ -86,6 +86,32 @@ defmodule AshJudgments.FactsTemporalSafetyTest do
     assert a.subject_type == b.subject_type
   end
 
+  describe "the scope hash" do
+    alias AshJudgments.Facts.Changes.DeriveScopeHash
+
+    test "differs for scopes whose text could be read as one another" do
+      for {a, b} <- [
+            {%{"a" => ~s(x","b":"y)}, %{"a" => "x", "b" => "y"}},
+            {%{"a" => [~s(x","y)]}, %{"a" => ["x", "y"]}},
+            {%{"a" => ~S(x\), "b" => "y"}, %{"a" => ~S(x\","b":"y)}},
+            {%{"a" => ~S(\")}, %{"a" => ~S(\\")}}
+          ] do
+        refute DeriveScopeHash.digest(a) == DeriveScopeHash.digest(b)
+      end
+    end
+
+    test "is unchanged for a scope with no quote or backslash" do
+      # Facts are stored under these; a new encoding would orphan them.
+      encoded = ~s({"requirement_set":"rs-1","tenant_id":"t-1"})
+      stored = :crypto.hash(:sha256, encoded) |> Base.encode16(case: :lower)
+
+      assert DeriveScopeHash.digest(%{"tenant_id" => "t-1", "requirement_set" => "rs-1"}) ==
+               stored
+
+      assert DeriveScopeHash.digest(%{tenant_id: "t-1", requirement_set: :"rs-1"}) == stored
+    end
+  end
+
   test "every change, validation and preparation on the temporal fragment is temporal safe" do
     attached = attached_modules(PlainFact)
 

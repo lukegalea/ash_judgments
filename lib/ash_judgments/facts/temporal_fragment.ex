@@ -323,9 +323,16 @@ defmodule AshJudgments.Facts.Changes.DeriveScopeHash do
   defp canonical_json(nil), do: "null"
   defp canonical_json(true), do: "true"
   defp canonical_json(false), do: "false"
-  defp canonical_json(v) when is_atom(v) and not is_boolean(v), do: ~s("#{Atom.to_string(v)}")
-  defp canonical_json(v) when is_binary(v), do: ~s("#{v}")
+  defp canonical_json(v) when is_atom(v), do: canonical_json(Atom.to_string(v))
+  defp canonical_json(v) when is_binary(v), do: ~s("#{escape(v)}")
   defp canonical_json(v), do: to_string(v)
+
+  # Escapes the two characters that can end or extend a quoted string, so two
+  # different scopes never have one encoding. Only these two: every stored hash
+  # of a scope without them stays as it is.
+  defp escape(string) do
+    string |> String.replace("\\", "\\\\") |> String.replace("\"", "\\\"")
+  end
 
   defp canonical_key(k) when is_atom(k), do: Atom.to_string(k)
   defp canonical_key(k) when is_binary(k), do: k
