@@ -148,6 +148,20 @@ defmodule AshJudgments.ProfileTest do
       assert {:ok, %{id: "winnow:preview"}} = AshJudgments.Profile.model_spec(optional)
     end
 
+    test "a literal digest that is empty or only spaces is refused" do
+      for digest <- ["", "  ", "\n"] do
+        assert {:error, %ArgumentError{message: "digest: " <> _}} =
+                 AshJudgments.Profile.new(
+                   name: :blank,
+                   model: "m",
+                   api_key: {:system, "K"},
+                   residency: :in_cluster,
+                   region: :ca,
+                   digest: digest
+                 )
+      end
+    end
+
     test "pin: :required without a digest raises MissingPin" do
       profile =
         new!(

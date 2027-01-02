@@ -160,7 +160,9 @@ defmodule AshJudgments.Profile do
         :ok
 
       digest when is_binary(digest) ->
-        if digest == "", do: {:error, "digest cannot be an empty string"}, else: :ok
+        if String.trim(digest) == "",
+          do: {:error, "digest cannot be an empty or blank string"},
+          else: :ok
 
       _ ->
         {:error, "expected a digest string or {:system, var}, got #{inspect(value)}"}
@@ -536,7 +538,9 @@ defmodule AshJudgments.Profile do
 
     tenant = context[:tenant]
 
-    if policy.allow?(tenant, profile.residency, family) do
+    # Only `true` allows: an `{:error, _}` from a policy that could not decide
+    # is truthy, and must not send the tenant's data.
+    if policy.allow?(tenant, profile.residency, family) == true do
       :ok
     else
       # The disclosure event: the policy refusal's who/what — the

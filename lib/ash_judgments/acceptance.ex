@@ -46,6 +46,16 @@ if Code.ensure_loaded?(AshAcceptance.Judge.Verdicter) do
     Text only: a figure's transcription is in its atom's text, and the image is not
     sent (the evidence type has no image channel).
 
+    ## Identity
+
+    `identity/1` names the model, the runtime and the model digest every verdict
+    records. The digest is the profile's `digest`, read from the environment when it
+    is `{:system, var}`, or what its `digest_source` computes, checked against the
+    pin when there is one. A declared digest that cannot be read stops the judge
+    (`:digest_unavailable`, or `:digest_mismatch`); it is nil only for a profile that
+    declares none. Each component asks for itself, so a source runs once for the
+    decider and once for the verdicter, inside the judge's timeout.
+
     ## Recording
 
     `ash_acceptance` writes every decision and verdict to its own ledger before it
@@ -62,6 +72,11 @@ if Code.ensure_loaded?(AshAcceptance.Judge.Verdicter) do
     - `profile` (required): the `AshJudgments.Profile` name.
     - `req_llm`: a ReqLLM stand-in module, for tests.
     - `concurrency`: decisions in flight (default 4).
+    - `tenant`: the tenant the host's `AshJudgments.ResidencyPolicy` is asked about,
+      with the family `:ash_acceptance`, before every call. A host that allows a
+      sub-processor per tenant loads one judge per tenant, as for the ledger's
+      `tenant`; give it to the decider and the verdicter both. Without it the policy
+      is asked about `nil`.
     """
 
     @behaviour AshAcceptance.Judge.Component
@@ -69,6 +84,7 @@ if Code.ensure_loaded?(AshAcceptance.Judge.Verdicter) do
     @behaviour AshAcceptance.Judge.Verdicter
 
     alias AshJudgments.Profile
+    alias AshJudgments.Profile.{Digest, DigestMismatch, DigestUnavailable}
     alias AshJudgments.Registry.Judge.Companion
 
     # The companion wording for a criterion over a shortlist; `{id}` is the atom's.
@@ -84,12 +100,13 @@ if Code.ensure_loaded?(AshAcceptance.Judge.Verdicter) do
 
     # Dialyzer narrows Profile.model_spec/3's success typing to its error union
     # (the false-positive shape profile.ex's resolver and the exploration run
-    # carry), so evaluate/6's :ok arm reads as unreachable and everything after it
-    # as uncalled. Silenced at the inference point and its cascade; the
-    # compile-time type checker is the real gate.
+    # carry), so the :ok arms of resolve/1 and evaluate/6 read as unreachable and
+    # everything after them as uncalled. Silenced at the inference point and its
+    # cascade; the compile-time type checker is the real gate.
     @dialyzer [
       {:nowarn_function,
        evaluate: 6,
+       resolve: 1,
        decide_one: 3,
        verdict: 2,
        disposition: 1,
@@ -111,7 +128,8 @@ if Code.ensure_loaded?(AshAcceptance.Judge.Verdicter) do
                %{
                  profile: profile,
                  req_llm: opts[:req_llm],
-                 concurrency: opts[:concurrency] || 4
+                 concurrency: opts[:concurrency] || 4,
+                 tenant: opts[:tenant]
                }}
 
             {:error, error} ->
@@ -122,19 +140,45 @@ if Code.ensure_loaded?(AshAcceptance.Judge.Verdicter) do
 
     @impl AshAcceptance.Judge.Component
     def identity(%{profile: profile}) do
-      digest =
-        case profile.digest do
-          digest when is_binary(digest) -> digest
-          _other -> nil
-        end
-
-      {:ok,
-       %{
-         "model" => to_string(profile.model),
-         "digest" => digest,
-         "runtime" => "ash_judgments:#{profile.name}"
-       }}
+      with {:ok, digest} <- digest(profile) do
+        {:ok,
+         %{
+           "model" => to_string(profile.model),
+           "digest" => digest,
+           "runtime" => "ash_judgments:#{profile.name}"
+         }}
+      end
     end
+
+    # The digest the verdicts record. nil only for a profile that declares none:
+    # a declared one that cannot be read is an error, or two model builds would
+    # be recorded as the same judge.
+    defp digest(%Profile{digest_source: nil} = profile), do: pin(profile)
+
+    defp digest(%Profile{} = profile) do
+      with {:ok, _pin} <- pin(profile),
+           {:ok, computed} <- Digest.fetch(profile),
+           :ok <- Digest.verify(profile, computed) do
+        {:ok, computed}
+      else
+        {:error, %DigestUnavailable{} = error} -> {:error, {:digest_unavailable, describe(error)}}
+        {:error, %DigestMismatch{} = error} -> {:error, {:digest_mismatch, describe(error)}}
+        {:error, _reason} = error -> error
+      end
+    end
+
+    defp pin(%Profile{digest: {:system, var}, name: name}) do
+      case String.trim(ScopedEnv.os_env(var) || "") do
+        "" ->
+          {:error,
+           {:digest_unavailable, "#{var}, which holds the digest of profile #{name}, is not set"}}
+
+        digest ->
+          {:ok, digest}
+      end
+    end
+
+    defp pin(%Profile{digest: digest}), do: {:ok, digest}
 
     @impl AshAcceptance.Judge.Decider
     def decide(conf, request, candidates) do
@@ -237,8 +281,7 @@ if Code.ensure_loaded?(AshAcceptance.Judge.Verdicter) do
     # and its initialized constraints; nothing is declared or registered.
     defp evaluate(conf, type, constraints, state, instructions, criteria) do
       with {:ok, constraints} <- init(type, constraints),
-           {:ok, model} <- Profile.model_spec(conf.profile, %{}, %{}),
-           {:ok, req_llm_opts} <- Profile.req_llm_opts(conf.profile) do
+           {:ok, model, req_llm_opts} <- resolve(conf) do
         opts =
           [
             state: state,
@@ -265,6 +308,27 @@ if Code.ensure_loaded?(AshAcceptance.Judge.Verdicter) do
         {:error, %{__exception__: true} = error} -> {:error, {:invalid_config, describe(error)}}
         {:error, error} -> {:error, {:invalid_config, describe(error)}}
       end
+    end
+
+    # The decider asks from a linked task, where a raise, an exit or a throw would
+    # take the caller down, so each is a refusal. This package's own errors about the
+    # profile keep their message. A host policy's error is the host's, so only the
+    # exception's name is given, and nothing of an exit or a throw.
+    defp resolve(%{profile: profile} = conf) do
+      with {:ok, model} <-
+             Profile.model_spec(profile, %{}, %{tenant: conf.tenant, family: :ash_acceptance}),
+           {:ok, req_llm_opts} <- Profile.req_llm_opts(profile) do
+        {:ok, model, req_llm_opts}
+      end
+    rescue
+      error in [Profile.FloatingAlias, Profile.MissingEnv, Profile.MissingPin] ->
+        {:error, "resolving profile #{profile.name}: #{Exception.message(error)}"}
+
+      error ->
+        {:error, "resolving profile #{profile.name} raised #{inspect(error.__struct__)}"}
+    catch
+      :exit, _reason -> {:error, "resolving profile #{profile.name} exited"}
+      :throw, _value -> {:error, "resolving profile #{profile.name} threw"}
     end
 
     defp init(type, constraints) do

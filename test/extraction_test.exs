@@ -483,7 +483,7 @@ defmodule AshJudgments.ExtractionTest do
             version 1
             family :contract_extraction
             profile :test_local
-            source_enum_from {AshJudgments.Test.Note, :body}
+            source_enum_from {AshJudgments.Test.Appointment, :triage_urgency}
             constraints(of: :string, source_enum: ["not-in-the-attribute"])
           end
         end

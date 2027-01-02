@@ -140,7 +140,13 @@ end
 ```
 
 - `source_enum:` is a fixed list of strings, at most 64 (a longer one is an error when
-  the question is judged). `source_enum_from` is for an Extraction; it does nothing here.
+  the question is judged). `source_enum_from {Resource, :attribute}` declares it from that
+  attribute's `one_of` or `Ash.Type.Enum` values instead, here and on an Extraction; an
+  explicit list beside it with an id outside them does not compile. An answer that cites
+  an id outside the list is refused, and nothing is recorded.
+- A `source_enum_from` attribute with no such values (a uuid) cannot narrow, so
+  `judge_<name>` refuses the question before any call. Use it only when your own code
+  narrows per call: cast with `from_answer/2` and that packet's `source_enum:`, then record.
 - The judge then asks, in the same request, one `bears | does_not_bear` choice per atom.
   `source_ids` are the atoms answered `bears`, in the declared order, and are recorded as
   the row's `atom_ids`. A verdict other than `:supports` or `:contradicts` cites nothing.
@@ -168,6 +174,11 @@ config :ash_acceptance, :judge,
   ledger: {AshJudgments.Acceptance.Ledger, resource: MyApp.SystemOne.Judgment}
 ```
 
+- Every verdict records the profile's model digest: `digest:` (a literal or `{:system,
+  var}`), or what `digest_source:` computes. A declared digest that cannot be read, or
+  that is not the pin, stops the judge; a profile that declares none records nil. A
+  computed digest's rows carry `model_digest_kind: :behavioural`, so a host ledger needs
+  that column before its judge uses a `digest_source:`.
 - `profile:` is required; `concurrency:` (decisions in flight) defaults to 4. Only text
   is sent, never an image.
 - A verdict is `supports | contradicts | insufficient` (`not_applicable` reads as
@@ -175,11 +186,13 @@ config :ash_acceptance, :judge,
   `bears` choice per shortlisted atom; `insufficient` cites nothing. At most 64 atoms.
 - A failed call, an unanswered companion, or a confidence that is missing or not a number
   from 0 to 1 is `{:error, {:bad_response, _}}`, never a partial verdict.
+- `tenant:` on the decider and the verdicter is the tenant your `AshJudgments.ResidencyPolicy`
+  is asked about (family `:ash_acceptance`); load one judge per tenant. Without it the
+  policy is asked about nil, which should refuse a sub-processor. A policy allows only by
+  answering `true`; one that raises, exits or throws refuses.
 - Admission belongs to the acceptance band table. Its `min_confidence` is the least
   verdict confidence it admits at; below it the verdict goes to a person. Pin an
   `ash_acceptance` commit whose band table has it (this package's `mix.lock` does).
-- The profile is resolved with no tenant and no family: your residency policy is asked
-  `allow?(nil, residency, nil)`, so a per-tenant opt-in cannot apply here.
 - `AshJudgments.Acceptance.Ledger` records through your ledger's `:record`: decisions as
   `:choice` rows, verdicts as `:evidence` rows. A verdict row's citations are in
   `state_ref["cited_ids"]`, not `atom_ids`. It also takes `tenant:`, `actor:`,
