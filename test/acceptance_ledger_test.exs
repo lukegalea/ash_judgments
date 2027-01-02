@@ -282,6 +282,56 @@ defmodule AshJudgments.AcceptanceLedgerTest do
     assert row.state_ref["band"] == "review"
   end
 
+  test "a row keeps the instrument its entry names, and is otherwise what it was" do
+    {:ok, conf} = Ledger.configure(resource: Judgment)
+
+    entry = fn id, more ->
+      Map.merge(
+        %{
+          "question_id" => "ash_acceptance:#{id}#judged",
+          "question_hash" => "h",
+          "question_version" => 1,
+          "family" => "ash_acceptance",
+          "subject_type" => "criterion",
+          "subject_id" => id,
+          "predicate_id" => "judged",
+          "answer_kind" => "verdict",
+          "value" => "supports",
+          "atom_ids" => ["A1"],
+          "state_digest" => "d",
+          "profile" => "generative",
+          "band" => "review",
+          "run_ids" => ["r1"]
+        },
+        more
+      )
+    end
+
+    assert :ok = Ledger.record(conf, entry.("DOC-8/AC-1", %{"instrument" => "chat-completions"}))
+    named = verdict_row("DOC-8/AC-1")
+
+    assert named.state_ref == %{
+             "band" => "review",
+             "run_ids" => ["r1"],
+             "instrument" => "chat-completions"
+           }
+
+    # No instrument, or a nil one: no key, and the hash an earlier version gave this entry.
+    for more <- [%{}, %{"instrument" => nil}] do
+      inputs = Ledger.inputs(entry.("DOC-8/AC-2", more))
+      assert inputs.state_ref == %{"band" => "review", "run_ids" => ["r1"]}
+    end
+
+    assert :ok = Ledger.record(conf, entry.("DOC-8/AC-2", %{}))
+
+    assert verdict_row("DOC-8/AC-2").record_hash ==
+             "sha256:c757b3fa3af99d1c1a10fff8563d5c11c3d229a87fe5f73e41a9360939b22522"
+
+    # The instrument changes nothing but `state_ref`.
+    assert Map.delete(Ledger.inputs(entry.("X", %{"instrument" => "i"})), :state_ref) ==
+             Map.delete(Ledger.inputs(entry.("X", %{})), :state_ref)
+  end
+
   test "a create the ledger refuses is an error, never :ok" do
     {:ok, conf} = Ledger.configure(resource: Judgment)
 
